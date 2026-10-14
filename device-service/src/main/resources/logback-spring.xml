@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <springProperty scope="context"
+                    name="APP_NAME"
+                    source="spring.application.name"
+                    defaultValue="device-service"/>
+
+    <springProperty scope="context"
+                    name="ENVIRONMENT"
+                    source="app.environment"
+                    defaultValue="unknown"/>
+
+    <springProperty scope="context"
+                    name="ROOT_LOG_LEVEL"
+                    source="logging.level.root"
+                    defaultValue="INFO"/>
+
+    <springProperty scope="context"
+                    name="APP_LOG_LEVEL"
+                    source="logging.level.ro.utcn.ds.deviceservice"
+                    defaultValue="INFO"/>
+
+    <springProperty scope="context"
+                    name="LOG_FILE_NAME"
+                    source="app.logging.file-name"
+                    defaultValue="user-service.log"/>
+
+    <springProperty scope="context"
+                    name="LOG_FILE_PATH"
+                    source="app.logging.file-path"
+                    defaultValue="./logs"/>
+
+    <springProperty scope="context"
+                    name="LOG_ARCHIVE_PATH"
+                    source="app.logging.archive-path"
+                    defaultValue="./logs/archive"/>
+
+    <springProperty scope="context"
+                    name="ROLLING_DATE_PATTERN"
+                    source="app.logging.rolling-date-pattern"
+                    defaultValue="yyyy-MM-dd"/>
+
+    <springProperty scope="context"
+                    name="MAX_FILE_SIZE"
+                    source="app.logging.max-file-size"
+                    defaultValue="10MB"/>
+
+    <springProperty scope="context"
+                    name="RETENTION_PERIODS"
+                    source="app.logging.retention-periods"
+                    defaultValue="7"/>
+
+    <springProperty scope="context"
+                    name="TOTAL_SIZE_CAP"
+                    source="app.logging.total-size-cap"
+                    defaultValue="100MB"/>
+
+    <appender name="CONSOLE"
+              class="ch.qos.logback.core.ConsoleAppender">
+
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <charset>UTF-8</charset>
+            <pattern>{"environment":"${ENVIRONMENT}","appName":"${APP_NAME}","traceId":"%X{traceId:-}"} %d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n%ex</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="FILE"
+              class="ch.qos.logback.core.rolling.RollingFileAppender">
+
+        <file>${LOG_FILE_PATH}/${LOG_FILE_NAME}</file>
+        <append>true</append>
+
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+
+            <fileNamePattern>${LOG_ARCHIVE_PATH}/${LOG_FILE_NAME}.%d{${ROLLING_DATE_PATTERN}}.%i.gz</fileNamePattern>
+
+            <maxFileSize>${MAX_FILE_SIZE}</maxFileSize>
+            <maxHistory>${RETENTION_PERIODS}</maxHistory>
+            <totalSizeCap>${TOTAL_SIZE_CAP}</totalSizeCap>
+
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <charset>UTF-8</charset>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [environment=${ENVIRONMENT}, appName=${APP_NAME}, traceId=%X{traceId:-}] %logger{36} - %msg%n%ex</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="ro.utcn.ds.deviceservice"
+            level="${APP_LOG_LEVEL}"/>
+
+    <root level="${ROOT_LOG_LEVEL}">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>
