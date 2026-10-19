@@ -1,0 +1,59 @@
+name: device-service
+
+services:
+  device-db:
+    image: postgres:17
+    container_name: device-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in .env}
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5435}:5432"
+
+    volumes:
+      - device-db-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  device-service:
+    image: device-service:local
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: device-service
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    environment:
+      SERVER_PORT: "8082"
+      DB_URL: "jdbc:postgresql://device-db:5432/${DB_NAME:?Set DB_NAME in .env}"
+      APP_LOGGING_FILEPATH: /app/logs
+      APP_LOGGING_ARCHIVEPATH: /app/logs/archive
+
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-8082}:8082"
+
+    volumes:
+      - ./logs:/app/logs
+
+    depends_on:
+      device-db:
+        condition: service_healthy
+
+volumes:
+  device-db-data:
+    external: true
+    name: device-db-data
