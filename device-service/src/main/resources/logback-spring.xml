@@ -24,7 +24,7 @@
     <springProperty scope="context"
                     name="LOG_FILE_NAME"
                     source="app.logging.file-name"
-                    defaultValue="user-service.log"/>
+                    defaultValue="device-service.log"/>
 
     <springProperty scope="context"
                     name="LOG_FILE_PATH"
