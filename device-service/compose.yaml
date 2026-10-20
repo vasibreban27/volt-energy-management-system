@@ -53,7 +53,27 @@ services:
       device-db:
         condition: service_healthy
 
+    networks:
+      - default
+      - sd-proxy
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=sd-proxy"
+
+      # Router
+      - "traefik.http.routers.device-service.rule=Host(`devices.localhost`)"
+      - "traefik.http.routers.device-service.entrypoints=web"
+      - "traefik.http.routers.device-service.service=device-service"
+
+      # Internal Spring Boot port
+      - "traefik.http.services.device-service.loadbalancer.server.port=8082"
+
 volumes:
   device-db-data:
     external: true
     name: device-db-data
+
+networks:
+  sd-proxy:
+    external: true
