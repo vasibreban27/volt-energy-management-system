@@ -56,7 +56,27 @@ services:
     volumes:
       - ./logs:/app/logs
 
+    networks:
+      - default
+      - sd-proxy
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=sd-proxy"
+
+      # Router
+      - "traefik.http.routers.user-service.rule=Host(`users.localhost`)"
+      - "traefik.http.routers.user-service.entrypoints=web"
+      - "traefik.http.routers.user-service.service=user-service"
+
+      # Internal Spring Boot port
+      - "traefik.http.services.user-service.loadbalancer.server.port=8081"
+
 volumes:
   user-db-data:
     external: true
     name: ${USER_DB_VOLUME}
+
+networks:
+  sd-proxy:
+    external: true
