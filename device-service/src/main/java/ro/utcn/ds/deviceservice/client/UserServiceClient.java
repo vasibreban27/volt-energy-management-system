@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import ro.utcn.ds.deviceservice.exception.BusinessException;
 import ro.utcn.ds.deviceservice.exception.ErrorMessages;
 
@@ -23,7 +25,24 @@ public class UserServiceClient {
             RestClient.Builder builder,
             @Value("${clients.user-service.base-url}") String baseUrl
     ) {
-        this.restClient = builder.baseUrl(baseUrl).build();
+        this.restClient = builder.baseUrl(baseUrl)
+                .requestInterceptor((request, body, execution) -> {
+                    if (RequestContextHolder.getRequestAttributes()
+                            instanceof ServletRequestAttributes attributes) {
+                        String authorization = attributes.getRequest().getHeader("Authorization");
+                        if (authorization != null) {
+                            request.getHeaders().set("Authorization", authorization);
+                        } else if (attributes.getRequest().getCookies() != null) {
+                            for (var cookie : attributes.getRequest().getCookies()) {
+                                if ("access_token".equals(cookie.getName())) {
+                                    request.getHeaders().setBearerAuth(cookie.getValue());
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    return execution.execute(request, body);
+                }).build();
     }
 
     /**
@@ -47,6 +66,12 @@ public class UserServiceClient {
                 );
             }
         } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
+                throw new BusinessException(ErrorMessages.AUTHENTICATION_REQUIRED, HttpStatus.UNAUTHORIZED);
+            }
+            if (exception.getStatusCode().value() == HttpStatus.FORBIDDEN.value()) {
+                throw new BusinessException(ErrorMessages.ACCESS_DENIED, HttpStatus.FORBIDDEN);
+            }
             if (exception.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
                 throw new BusinessException(
                         ErrorMessages.USER_NOT_FOUND,

@@ -1,6 +1,8 @@
 package ro.utcn.ds.deviceservice.exception;
 
 public final class ErrorMessages {
+    public static final String AUTHENTICATION_REQUIRED = "Authentication is required or the token is invalid";
+    public static final String ACCESS_DENIED = "Access is denied";
 
     public static final String DEVICE_NOT_FOUND = "Device not found";
     public static final String USER_NOT_FOUND = "User not found";
