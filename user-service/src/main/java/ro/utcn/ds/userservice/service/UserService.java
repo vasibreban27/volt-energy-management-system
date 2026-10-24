@@ -2,8 +2,8 @@ package ro.utcn.ds.userservice.service;
 
 import org.springframework.data.domain.Pageable;
 import ro.utcn.ds.userservice.dto.request.CreateUserRequest;
-import ro.utcn.ds.userservice.dto.response.PageResponse;
 import ro.utcn.ds.userservice.dto.request.UpdateUserRequest;
+import ro.utcn.ds.userservice.dto.response.PageResponse;
 import ro.utcn.ds.userservice.dto.response.UserResponse;
 import ro.utcn.ds.userservice.exception.BusinessException;
 
@@ -24,6 +24,7 @@ public interface UserService {
 
     /**
      * Returns a page of user profiles.
+     *
      * @param pageable pagination and sorting configuration
      * @return the requested page and its pagination metadata
      * @throws BusinessException if the page size or sort field is unsupported
@@ -39,9 +40,17 @@ public interface UserService {
     UserResponse getUser(UUID id);
 
     /**
+     * Retrieves a profile for local credential verification by auth-service.
+     * @param username the exact username supplied during login
+     * @return the existing user profile
+     * @throws BusinessException if the username does not exist
+     */
+    UserResponse getUserByUsername(String username);
+
+    /**
      * Updates an existing user profile.
      * Uniqueness checks exclude the user being updated.
-     * @param id the user identifier
+     * @param id      the user identifier
      * @param request validated replacement data for the editable fields
      * @return the updated user profile
      * @throws BusinessException if the user does not exist or a duplicate is found

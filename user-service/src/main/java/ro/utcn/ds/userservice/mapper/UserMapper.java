@@ -1,10 +1,6 @@
 package ro.utcn.ds.userservice.mapper;
 
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingConstants;
-import org.mapstruct.MappingTarget;
-import org.mapstruct.ReportingPolicy;
+import org.mapstruct.*;
 import ro.utcn.ds.userservice.domain.User;
 import ro.utcn.ds.userservice.dto.request.CreateUserRequest;
 import ro.utcn.ds.userservice.dto.request.UpdateUserRequest;

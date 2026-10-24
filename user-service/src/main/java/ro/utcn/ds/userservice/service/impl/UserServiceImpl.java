@@ -81,6 +81,14 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public UserResponse getUserByUsername(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorMessages.USERNAME_NOT_FOUND, HttpStatus.NOT_FOUND));
+        return userMapper.toResponse(user);
+    }
+
+    @Override
     @Transactional
     public UserResponse updateUser(UUID id, UpdateUserRequest request) {
         User user = findUserOrThrow(id);
