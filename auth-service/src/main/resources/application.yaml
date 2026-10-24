@@ -31,3 +31,20 @@ management:
 
 app:
   environment: ${APP_ENVIRONMENT:dev}
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL}
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL}
+  cookies:
+    secure: ${COOKIE_SECURE}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+
+clients:
+  user-service:
+    base-url: ${USER_SERVICE_BASE_URL}
+
+spring.http.clients:
+  connect-timeout: 3s
+  read-timeout: 5s
