@@ -59,4 +59,10 @@ public class UserController implements UserApi {
     public ResponseEntity<UserResponse> getUserByUsername(String username) {
         return ResponseEntity.ok(userService.getUserByUsername(username));
     }
+
+    @Override
+    @PreAuthorize("hasRole('SERVICE')")
+    public ResponseEntity<UserResponse> getUserByEmail(String email) {
+        return ResponseEntity.ok(userService.getUserByEmail(email));
+    }
 }

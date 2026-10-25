@@ -19,6 +19,13 @@ spring:
     locations: classpath:db/migration
 
 app:
+  jwt:
+    secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    issuer: auth-service
+  cookies:
+    secure: false
+  cors:
+    allowed-origins: http://localhost:5173
   environment: test
   logging:
     file-name: user-service-test.log

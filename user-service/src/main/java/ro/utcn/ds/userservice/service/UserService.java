@@ -48,6 +48,14 @@ public interface UserService {
     UserResponse getUserByUsername(String username);
 
     /**
+     * Resolves an email without case sensitivity for Google account conflict checks.
+     * @param email the email supplied by the verified identity provider
+     * @return the existing profile
+     * @throws BusinessException if the email does not belong to a profile
+     */
+    UserResponse getUserByEmail(String email);
+
+    /**
      * Updates an existing user profile.
      * Uniqueness checks exclude the user being updated.
      * @param id      the user identifier

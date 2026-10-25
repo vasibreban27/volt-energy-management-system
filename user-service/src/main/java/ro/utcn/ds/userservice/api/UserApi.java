@@ -22,6 +22,14 @@ import java.util.UUID;
 @RequestMapping("/api/users")
 public interface UserApi {
 
+    @Operation(summary = "Resolve a profile by email", description = "Internal auth-service operation")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "User retrieved successfully"),
+            @ApiResponse(responseCode = "404", description = "Email does not exist")
+    })
+    @GetMapping("/by-email")
+    ResponseEntity<UserResponse> getUserByEmail(@RequestParam("email") String email);
+
     @Operation(summary = "Resolve a profile by username", description = "Internal auth-service operation")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "User retrieved successfully"),

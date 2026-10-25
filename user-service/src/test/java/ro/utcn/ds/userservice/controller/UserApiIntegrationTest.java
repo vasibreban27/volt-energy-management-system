@@ -1,5 +1,11 @@
 package ro.utcn.ds.userservice.controller;
 
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -10,6 +16,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import ro.utcn.ds.userservice.domain.User;
@@ -19,16 +27,20 @@ import ro.utcn.ds.userservice.repository.UserRepository;
 import ro.utcn.ds.userservice.support.PostgresTestConfiguration;
 
 import java.time.Instant;
+import java.util.Base64;
+import java.util.Date;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(PostgresTestConfiguration.class)
+@WithMockUser(roles = "ADMIN")
 class UserApiIntegrationTest {
 
     @Autowired
@@ -46,7 +58,7 @@ class UserApiIntegrationTest {
     void userLifecyclePersistsChangesAndReturnsCorrectHttpResponses()
             throws Exception {
 
-        mockMvc.perform(post("/api/users")
+        mockMvc.perform(post("/api/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(profileBody(
                                 "vasile",
@@ -77,7 +89,7 @@ class UserApiIntegrationTest {
                 .andExpect(jsonPath("$.email").value("vasile@example.com"));
 
         // Keeping this user's own username and email must be allowed.
-        mockMvc.perform(put("/api/users/{id}", id)
+        mockMvc.perform(put("/api/users/{id}", id).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(profileBody(
                                 "vasile",
@@ -111,7 +123,7 @@ class UserApiIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.totalPages").value(2));
 
-        mockMvc.perform(delete("/api/users/{id}", id))
+        mockMvc.perform(delete("/api/users/{id}", id).with(csrf()))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
@@ -141,7 +153,7 @@ class UserApiIntegrationTest {
                 ? ErrorMessages.USERNAME_ALREADY_EXISTS
                 : ErrorMessages.EMAIL_ALREADY_EXISTS;
 
-        mockMvc.perform(post("/api/users")
+        mockMvc.perform(post("/api/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(profileBody(
                                 username,
@@ -165,7 +177,7 @@ class UserApiIntegrationTest {
     void invalidCreateReturnsFieldErrorsAndInsertsNoUser()
             throws Exception {
 
-        mockMvc.perform(post("/api/users")
+        mockMvc.perform(post("/api/users").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(profileBody(
                                 "",
@@ -189,7 +201,7 @@ class UserApiIntegrationTest {
         User target = saveUser("target", "target@example.com");
         saveUser("other", "other@example.com");
 
-        mockMvc.perform(put("/api/users/{id}", target.getId())
+        mockMvc.perform(put("/api/users/{id}", target.getId()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(profileBody(
                                 "target",
@@ -240,6 +252,62 @@ class UserApiIntegrationTest {
                 .andExpect(jsonPath("$.path").value("/api/users/" + id))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
                 .andExpect(jsonPath("$.type").doesNotExist());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void internalEmailLookupAcceptsServiceJwtAndIgnoresEmailCase() throws Exception {
+        User profile = saveUser("google-profile", "Google.User@example.com");
+        String token = signedToken("SERVICE", "service", "auth-service", 60);
+        mockMvc.perform(get("/api/users/by-email").param("email", "google.user@EXAMPLE.com")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(profile.getId().toString()));
+        mockMvc.perform(get("/api/users/by-email").param("email", "missing@example.com")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/users/by-email").param("email", profile.getEmail()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void userAccessCookieWorksButCannotUseInternalLookupOrAdminListing() throws Exception {
+        User profile = saveUser("google-client", "client@example.com");
+        var cookie = new jakarta.servlet.http.Cookie("access_token",
+                signedToken("CLIENT", "access", profile.getId().toString(), 60));
+        mockMvc.perform(get("/api/users/{id}", profile.getId()).cookie(cookie))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/users/by-email").param("email", profile.getEmail()).cookie(cookie))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/users").cookie(cookie)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void internalServiceCannotCreateAnAdminAndInvalidJwtReturns401() throws Exception {
+        mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + signedToken("SERVICE", "service", "auth-service", 60))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody("elevated", "elevated@example.com", "Test", "ADMIN")))
+                .andExpect(status().isForbidden());
+        for (String token : new String[]{
+                signedToken("SERVICE", "access", "auth-service", 60),
+                signedToken("SERVICE", "service", "auth-service", -60)}) {
+            mockMvc.perform(get("/api/users/by-email").param("email", "test@example.com")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isUnauthorized());
+        }
+        assertThat(userRepository.count()).isZero();
+    }
+
+    private String signedToken(String role, String type, String subject, int expiresIn) throws Exception {
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
+                .issuer("auth-service").subject(subject).claim("role", role).claim("token_type", type)
+                .issueTime(Date.from(Instant.now()))
+                .expirationTime(Date.from(Instant.now().plusSeconds(expiresIn))).build());
+        jwt.sign(new MACSigner(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")));
+        return jwt.serialize();
     }
 
     private User saveUser(String username, String email) {
