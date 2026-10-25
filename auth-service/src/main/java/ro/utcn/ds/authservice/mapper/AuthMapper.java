@@ -30,5 +30,14 @@ public interface AuthMapper {
     @Mapping(target = "updatedAt", ignore = true)
     AuthAccount toLocalAuthAccount(UUID userId, String passwordHash);
 
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "userId", source = "userId")
+    @Mapping(target = "passwordHash", ignore = true)
+    @Mapping(target = "googleSubject", source = "googleSubject")
+    @Mapping(target = "enabled", constant = "true")
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    AuthAccount toGoogleAuthAccount(UUID userId, String googleSubject);
+
     AuthUserResponse toAuthUserResponse(UserProfileResponse profile);
 }

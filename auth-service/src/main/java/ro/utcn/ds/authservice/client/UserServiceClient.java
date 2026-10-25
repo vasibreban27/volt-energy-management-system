@@ -61,6 +61,21 @@ public class UserServiceClient {
                 .retrieve().body(UserProfileResponse.class));
     }
 
+    /** Returns a matching email profile, or null; never associates it with Google. */
+    public UserProfileResponse findByEmail(String email) {
+        try {
+            return execute(() -> restClient.get()
+                    .uri(builder -> builder.path("/api/users/by-email")
+                            .queryParam("email", email).build())
+                    .retrieve().body(UserProfileResponse.class));
+        } catch (BusinessException exception) {
+            if (exception.getStatus() == HttpStatus.NOT_FOUND) {
+                return null;
+            }
+            throw exception;
+        }
+    }
+
     /** Removes a newly created profile if local credential persistence fails. */
     public void deleteUser(UUID userId) {
         execute(() -> restClient.delete().uri("/api/users/{id}", userId)

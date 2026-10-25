@@ -67,10 +67,12 @@ public class SecuritySupport implements AuthenticationEntryPoint, AccessDeniedHa
         writeError(request, response, HttpStatus.FORBIDDEN, ErrorMessages.FORBIDDEN);
     }
 
-    private void writeError(HttpServletRequest request, HttpServletResponse response,
+    /** Writes a sanitized API error from filters and OAuth callback handlers. */
+    public void writeError(HttpServletRequest request, HttpServletResponse response,
                             HttpStatus status, String message) throws IOException {
         response.setStatus(status.value());
         response.setContentType("application/json");
+        response.setHeader("Cache-Control", "no-store");
         objectMapper.writeValue(response.getOutputStream(), new ApiErrorResponse(
                 status.value(), message, request.getRequestURI(), Instant.now(), Map.of()));
     }

@@ -1,11 +1,8 @@
 package ro.utcn.ds.authservice.controller;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -15,9 +12,9 @@ import ro.utcn.ds.authservice.dto.request.LoginRequest;
 import ro.utcn.ds.authservice.dto.request.RegisterRequest;
 import ro.utcn.ds.authservice.dto.response.AuthResponse;
 import ro.utcn.ds.authservice.dto.response.AuthUserResponse;
+import ro.utcn.ds.authservice.helper.AuthCookieHelper;
 import ro.utcn.ds.authservice.service.AuthService;
 
-import java.time.Duration;
 import java.util.UUID;
 
 @RestController
@@ -25,12 +22,7 @@ import java.util.UUID;
 public class AuthController implements AuthApi {
 
     private final AuthService authService;
-
-    @Value("${app.cookies.secure}")
-    private boolean secure;
-
-    @Value("${app.jwt.refresh-token-ttl}")
-    private Duration refreshTokenTtl;
+    private final AuthCookieHelper authCookieHelper;
 
     @Override
     public ResponseEntity<CsrfToken> csrf(CsrfToken token) {
@@ -73,23 +65,13 @@ public class AuthController implements AuthApi {
 
     private ResponseEntity<AuthResponse> sessionResponse(AuthService.Session session) {
         return ResponseEntity.ok()
-                .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .header(HttpHeaders.SET_COOKIE,
-                        cookie("access_token", session.accessToken(), "/", session.expiresIn()),
-                        cookie("refresh_token", session.refreshToken(), "/api/auth", refreshTokenTtl.toSeconds()))
+                .headers(authCookieHelper.sessionHeaders(session))
                 .body(new AuthResponse(session.user(), session.expiresIn()));
     }
 
     private ResponseEntity<Void> clearedSession() {
         return ResponseEntity.noContent()
-                .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .header(HttpHeaders.SET_COOKIE, cookie("access_token", "", "/", 0),
-                        cookie("refresh_token", "", "/api/auth", 0))
+                .headers(authCookieHelper.clearedSessionHeaders())
                 .build();
-    }
-
-    private String cookie(String name, String value, String path, long maxAge) {
-        return ResponseCookie.from(name, value).httpOnly(true).secure(secure)
-                .sameSite("Lax").path(path).maxAge(maxAge).build().toString();
     }
 }

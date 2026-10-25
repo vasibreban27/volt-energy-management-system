@@ -1,6 +1,10 @@
 package ro.utcn.ds.authservice.exception;
 
 public final class ErrorMessages {
+    public static final String GOOGLE_AUTHENTICATION_FAILED = "Google authentication failed or was cancelled. Please start again.";
+    public static final String GOOGLE_EMAIL_NOT_VERIFIED = "A verified Google email address is required.";
+    public static final String GOOGLE_EMAIL_CONFLICT = "An account already uses this email. Sign in with the original login method; automatic linking is disabled.";
+    public static final String GOOGLE_PROFILE_INCOMPLETE = "Google must provide a valid email, first name and last name to create a profile.";
     public static final String INVALID_CREDENTIALS = "Invalid username or password.";
     public static final String INVALID_REFRESH_TOKEN = "Refresh token is missing, expired or revoked.";
     public static final String UNAUTHORIZED = "Authentication is required or the access token is invalid.";

@@ -86,18 +86,79 @@ The existing device-service client forwards the caller's access token when
 checking a user and preserves authentication/authorization failures. Other resource services need their own JWT validation to protect
 their endpoints; auth-service cannot enforce security inside another process.
 
-## Google login next
+## Google login and registration
 
-Google OAuth endpoints are intentionally deferred. The existing `googleSubject`
-field and `AuthService.issueTokens(profile)` provide the extension points. A future
-Google callback must verify the provider identity before using this method. No
-automatic LOCAL/GOOGLE account linking is implemented; that policy must be chosen
-explicitly when adding Google login.
+Enable the `google` Spring profile in the IntelliJ run configuration (use
+`dev,google` if `dev` is already active), and provide `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` alongside the existing database/JWT/cookie variables.
+The optional `application-google.yaml` configures Spring Security's OAuth2/OIDC
+client; local authentication can still run without that profile or Google secrets.
+
+Create a **Web application** OAuth client in Google Cloud Console with the exact
+authorized redirect URI:
+
+```text
+http://localhost:8083/login/oauth2/code/google
+```
+
+Start the flow by opening this address in a browser:
+
+```text
+http://localhost:8083/oauth2/authorization/google
+```
+
+Spring Security validates Google's signed ID token, issuer, audience, expiry and
+nonce, and matches the authorization response to the stored OAuth state. The
+application additionally requires `email_verified=true` and a nonblank email.
+The requested scopes are `openid`, `email`, `profile`. See
+[Spring OAuth2 Login](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/core.html)
+and [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
+
+Account resolution is deliberately explicit:
+
+- A known, enabled `googleSubject` logs in to its existing profile. The stable
+  Google `sub` identifies the account; a changed Google email does not relink or
+  overwrite an existing profile.
+- A new subject with an unused email creates a CLIENT profile and an auth account
+  with `googleSubject` set and `passwordHash=null`. Its generated
+  `google_<UUID>` username fits the existing 50-character limit. New profiles
+  require a valid email, first name and last name within the existing size limits;
+  missing names return `400`, without inventing placeholder profile data.
+- An email already owned by any other profile, including a LOCAL account, returns
+  `409`. The lookup ignores email case. **Verified email alone never links
+  accounts.** Linking would require a separate, explicitly authenticated feature.
+- An unverified email, disabled account, cancelled consent or invalid OAuth
+  response returns `401`; user-service communication failures return `503`.
+
+Both login methods use `AuthService.issueTokens(profile)` and `AuthCookieHelper`.
+The callback returns `{ user, expiresIn }` with application access/refresh cookies,
+not Google tokens. Provider tokens are held only in the temporary OAuth session,
+which is invalidated after success or failure. The `AUTH_OAUTH_STATE` cookie is
+HttpOnly, SameSite=Lax, and follows `COOKIE_SECURE`; its session expires after
+five minutes. The API remains stateless and does not accept OAuth sessions as
+authentication. No schema migration is needed for these existing columns.
+
+After the callback, open `http://localhost:8083/api/auth/me` in the **same browser**.
+Before POST requests, fetch `/api/auth/csrf` again because OAuth completion clears
+the previous CSRF cookie. Browser cookies are separate from Postman's cookie jar.
+Refresh, logout and logout-all work exactly as for local users.
 
 There are no ticket/project controllers in this repository, so the roadmap's
 ticket-specific roles and `@PreAuthorize` rules are not introduced here. Existing
 roles and the user profile shape are preserved.
 
-Compilation check: `./mvnw.cmd -DskipTests compile` in auth-service and user-service
-with Java 21. Runtime and integration testing are left to the developer. Existing
-user-service HTTP tests will need authentication/CSRF setup after this change.
+## Local verification
+
+Run `./mvnw.cmd test` separately in auth-service and user-service with Java 21 and
+Docker running. Testcontainers creates temporary PostgreSQL 17 databases, leaving
+the development databases untouched. Test keys/credentials live only in test
+configuration.
+
+The auth suite exercises the real Spring OAuth filters, authorization-code
+exchange over local HTTP, RSA-signed ID-token verification, account creation and
+conflicts, cookie-based API authentication, refresh rotation/replay detection,
+logout/logout-all, and local-password login. Its test-only OIDC/profile server
+simulates Google and user-service; it never calls Google or introduces production
+test-login endpoints. The user-service suite separately covers the real email
+lookup and JWT/role enforcement against PostgreSQL. Google consent with a real
+Google account is the final browser check after configuring credentials.
