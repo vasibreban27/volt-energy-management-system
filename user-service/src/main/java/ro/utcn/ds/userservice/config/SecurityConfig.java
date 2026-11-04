@@ -28,8 +28,7 @@ public class SecurityConfig {
         http.cors(cors -> cors.configurationSource(securitySupport.corsConfigurationSource()))
                 .csrf(csrf -> csrf.csrfTokenRepository(securitySupport.csrfTokenRepository())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                        // Explicit header credentials do not use ambient cookies.
-                        .ignoringRequestMatchers(request -> request.getHeader("Authorization") != null))
+                        .withObjectPostProcessor(securitySupport.cookieCsrfProtection()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)

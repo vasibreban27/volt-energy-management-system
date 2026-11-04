@@ -4,77 +4,41 @@ services:
   user-db:
     image: postgres:17
     restart: unless-stopped
-
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-
     ports:
       - "127.0.0.1:${DB_PORT}:5432"
-
     volumes:
       - user-db-data:/var/lib/postgresql/data
-
+    networks: [user-data]
     healthcheck:
-      test: 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"'
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
-      retries: 10
-      start_period: 10s
+      retries: 15
+      start_period: 15s
 
   user-service:
     image: user-service:local
-
-    build:
-      context: .
-      dockerfile: Dockerfile
-
+    build: .
     restart: unless-stopped
-
+    env_file: .env
     depends_on:
       user-db:
         condition: service_healthy
-
-    environment:
-      SERVER_PORT: "8081"
-
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
-
-      DB_URL: jdbc:postgresql://user-db:5432/${POSTGRES_DB}
-      DB_USERNAME: ${POSTGRES_USER}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-
-      APP_LOG_LEVEL: ${APP_LOG_LEVEL}
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
-
-      LOG_FILE_PATH: /app/logs
-      LOG_ARCHIVE_PATH: /app/logs/archive
-
     ports:
-      - "127.0.0.1:${APP_PORT}:8081"
-
+      - "127.0.0.1:${APP_PORT}:${SERVER_PORT}"
     volumes:
       - ./logs:/app/logs
-
-    networks:
-      - default
-      - sd-proxy
-
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=sd-proxy"
-
-      # Router
-      - "traefik.http.routers.user-service.rule=Host(`users.localhost`)"
-      - "traefik.http.routers.user-service.entrypoints=web"
-      - "traefik.http.routers.user-service.service=user-service"
-
-      # Internal Spring Boot port
-      - "traefik.http.services.user-service.loadbalancer.server.port=8081"
+    networks: [user-data, sd-proxy]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${SERVER_PORT}/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
 
 volumes:
   user-db-data:
@@ -82,5 +46,7 @@ volumes:
     name: ${USER_DB_VOLUME}
 
 networks:
+  user-data:
+    driver: bridge
   sd-proxy:
     external: true

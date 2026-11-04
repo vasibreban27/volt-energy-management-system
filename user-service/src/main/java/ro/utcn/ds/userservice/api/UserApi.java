@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
+import ro.utcn.ds.userservice.dto.request.UpdateProfileRequest;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -21,6 +23,27 @@ import java.util.UUID;
 @Tag(name = "Users", description = "User profile management operations for administrators")
 @RequestMapping("/api/users")
 public interface UserApi {
+
+    @Operation(summary = "Get the current user's profile")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Current profile"),
+            @ApiResponse(responseCode = "401", description = "Authentication required")
+    })
+    @GetMapping("/me")
+    ResponseEntity<UserResponse> getCurrentProfile(@Parameter(hidden = true) Authentication authentication);
+
+    @Operation(summary = "Update the current user's personal details", description = "The authenticated user ID is taken from the JWT. Role and credentials remain unchanged.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Profile updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid personal details"),
+            @ApiResponse(responseCode = "401", description = "Authentication required"),
+            @ApiResponse(responseCode = "403", description = "CSRF validation failed"),
+            @ApiResponse(responseCode = "409", description = "Username or email already used")
+    })
+    @PutMapping("/me")
+    ResponseEntity<UserResponse> updateCurrentProfile(@Valid @RequestBody UpdateProfileRequest request,
+                                                     @Parameter(hidden = true) Authentication authentication);
+
 
     @Operation(summary = "Resolve a profile by email", description = "Internal auth-service operation")
     @ApiResponses({
@@ -77,6 +100,8 @@ public interface UserApi {
     })
     @GetMapping
     ResponseEntity<PageResponse<UserResponse>> getUsers(
+            @Parameter(description = "Case-insensitive search by full name, username or email; maximum 100 characters")
+            @RequestParam(name = "search", required = false) String search,
             @ParameterObject
             @PageableDefault(size = 20, sort = "username")
             Pageable pageable

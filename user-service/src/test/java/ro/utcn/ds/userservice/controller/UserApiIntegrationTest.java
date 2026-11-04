@@ -301,6 +301,127 @@ class UserApiIntegrationTest {
         assertThat(userRepository.count()).isZero();
     }
 
+    @Test
+    @WithAnonymousUser
+    void cookieAdminWritesNeedCsrfWhileExplicitBearerWritesDoNot() throws Exception {
+        String token = signedToken("ADMIN", "access", UUID.randomUUID().toString(), 60);
+        var cookie = new jakarta.servlet.http.Cookie("access_token", token);
+        String body = profileBody("created-user", "created@example.ro", "Test", "CLIENT");
+        mockMvc.perform(post("/api/users").cookie(cookie).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        assertThat(userRepository.count()).isZero();
+        mockMvc.perform(post("/api/users").cookie(cookie).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+        mockMvc.perform(post("/api/users").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody("bearer-user", "bearer@example.ro", "Test", "CLIENT")))
+                .andExpect(status().isCreated());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CLIENT", "ADMIN"})
+    @WithAnonymousUser
+    void currentProfileUsesJwtIdentityAndPreservesRole(String role) throws Exception {
+        User owner = saveUser("owner", "owner@example.ro");
+        owner.setRole(Role.valueOf(role));
+        owner = userRepository.saveAndFlush(owner);
+        User other = saveUser("other", "other@example.ro");
+        String bearer = "Bearer " + signedToken(role, "access", owner.getId().toString(), 120);
+        mockMvc.perform(get("/api/users/me").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(owner.getId().toString()));
+        String body = profileBody("renamed-owner", "new-owner@example.ro", "Changed", role.equals("CLIENT") ? "ADMIN" : "CLIENT");
+        body = body.replace("{", "{\"id\":\"" + other.getId() + "\",");
+        mockMvc.perform(put("/api/users/me").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(owner.getId().toString()))
+                .andExpect(jsonPath("$.role").value(role)).andExpect(jsonPath("$.username").value("renamed-owner"));
+        User updated = userRepository.findById(owner.getId()).orElseThrow();
+        assertThat(updated.getRole()).isEqualTo(Role.valueOf(role));
+        assertThat(updated.getFirstName()).isEqualTo("Changed");
+        assertThat(updated.getCreatedAt()).isEqualTo(owner.getCreatedAt());
+        assertThat(userRepository.findById(other.getId()).orElseThrow().getUsername()).isEqualTo("other");
+    }
+
+    @Test
+    @WithAnonymousUser
+    void personalProfileRequiresAuthenticationAndCookieCsrf() throws Exception {
+        User owner = saveUser("owner", "owner@example.ro");
+        var access = new jakarta.servlet.http.Cookie("access_token", signedToken("CLIENT", "access", owner.getId().toString(), 120));
+        String body = profileBody("owner", "owner@example.ro", "Changed", "ADMIN");
+        mockMvc.perform(get("/api/users/me")).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/users/me").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/users/me").cookie(access).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/users/me").cookie(access).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("CLIENT"));
+        mockMvc.perform(put("/api/users/{id}", owner.getId())
+                        .header("Authorization", "Bearer " + access.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"username", "email"})
+    @WithAnonymousUser
+    void ownProfileConflictsDoNotChangeStoredDetails(String field) throws Exception {
+        User owner = saveUser("owner", "owner@example.ro");
+        saveUser("taken", "taken@example.ro");
+        String bearer = "Bearer " + signedToken("CLIENT", "access", owner.getId().toString(), 120);
+        String body = profileBody(field.equals("username") ? "taken" : "owner",
+                field.equals("email") ? "taken@example.ro" : "owner@example.ro", "Changed", "CLIENT");
+        mockMvc.perform(put("/api/users/me").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+        assertThat(userRepository.findById(owner.getId()).orElseThrow().getFirstName()).isEqualTo(owner.getFirstName());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void ownProfileValidatesFieldsAndRejectsServiceIdentity() throws Exception {
+        User owner = saveUser("owner", "owner@example.ro");
+        String bearer = "Bearer " + signedToken("CLIENT", "access", owner.getId().toString(), 120);
+        mockMvc.perform(put("/api/users/me").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(profileBody("owner", "bad-email", " ", "CLIENT")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.email").exists());
+        mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + signedToken("SERVICE", "service", "auth-service", 120)))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" ANA POPESCU ", "ANATEST", "ANA.SEARCH@EXAMPLE.RO"})
+    void searchMatchesFullNameUsernameAndEmailWithoutCaseSensitivity(String search) throws Exception {
+        User target = saveUser("anaTest", "ana.search@example.ro");
+        target.setFirstName("Ana");
+        target.setLastName("Popescu");
+        userRepository.saveAndFlush(target);
+        saveUser("different", "other@example.ro");
+        mockMvc.perform(get("/api/users").param("search", search))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(target.getId().toString()));
+    }
+
+    @Test
+    void searchFiltersBeforePaginationAndSupportsAnEmptyResult() throws Exception {
+        for (int index = 0; index < 12; index++) {
+            saveUser("page-%02d".formatted(index), "page%d@example.ro".formatted(index));
+        }
+        saveUser("unrelated", "unrelated@example.ro");
+        mockMvc.perform(get("/api/users").param("search", "page-").param("size", "5").param("page", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(12))
+                .andExpect(jsonPath("$.totalPages").value(3)).andExpect(jsonPath("$.content.length()").value(2));
+        mockMvc.perform(get("/api/users").param("search", "no-match"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void searchTreatsLikeWildcardsLiterallyAndRejectsOverlongTerms() throws Exception {
+        saveUser("ana_1", "one@example.ro");
+        saveUser("anaX1", "two@example.ro");
+        mockMvc.perform(get("/api/users").param("search", "ana_"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mockMvc.perform(get("/api/users").param("search", "x".repeat(101)))
+                .andExpect(status().isBadRequest());
+    }
+
     private String signedToken(String role, String type, String subject, int expiresIn) throws Exception {
         SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
                 .issuer("auth-service").subject(subject).claim("role", role).claim("token_type", type)

@@ -3,6 +3,7 @@ package ro.utcn.ds.userservice.service;
 import org.springframework.data.domain.Pageable;
 import ro.utcn.ds.userservice.dto.request.CreateUserRequest;
 import ro.utcn.ds.userservice.dto.request.UpdateUserRequest;
+import ro.utcn.ds.userservice.dto.request.UpdateProfileRequest;
 import ro.utcn.ds.userservice.dto.response.PageResponse;
 import ro.utcn.ds.userservice.dto.response.UserResponse;
 import ro.utcn.ds.userservice.exception.BusinessException;
@@ -29,7 +30,7 @@ public interface UserService {
      * @return the requested page and its pagination metadata
      * @throws BusinessException if the page size or sort field is unsupported
      */
-    PageResponse<UserResponse> getUsers(Pageable pageable);
+    PageResponse<UserResponse> getUsers(String search, Pageable pageable);
 
     /**
      * Returns the profile of an existing user.
@@ -64,6 +65,8 @@ public interface UserService {
      * @throws BusinessException if the user does not exist or a duplicate is found
      */
     UserResponse updateUser(UUID id, UpdateUserRequest request);
+
+    UserResponse updateProfile(UUID id, UpdateProfileRequest request);
 
     /**
      * Deletes an existing user profile.
