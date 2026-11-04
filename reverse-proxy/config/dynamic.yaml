@@ -1,0 +1,59 @@
+http:
+  routers:
+    frontend:
+      rule: "!PathPrefix(`/api/`) && !PathPrefix(`/oauth2/`) && !PathPrefix(`/login/oauth2/`)"
+      priority: 1
+      entryPoints: [web]
+      service: frontend
+    auth:
+      rule: "PathPrefix(`/api/auth/`) && !Path(`/api/auth/authorize`)"
+      entryPoints: [web]
+      service: auth
+      middlewares: [authorize]
+    users:
+      rule: "Path(`/api/users`) || PathPrefix(`/api/users/`)"
+      entryPoints: [web]
+      service: users
+      middlewares: [authorize]
+    devices:
+      rule: "Path(`/api/devices`) || PathPrefix(`/api/devices/`)"
+      entryPoints: [web]
+      service: devices
+      middlewares: [authorize]
+    google:
+      rule: "PathPrefix(`/oauth2/`) || PathPrefix(`/login/oauth2/`)"
+      entryPoints: [web]
+      service: auth
+    user-docs:
+      rule: "Host(`users.localhost`) && (PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`))"
+      entryPoints: [web]
+      service: users
+    device-docs:
+      rule: "Host(`devices.localhost`) && (PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`))"
+      entryPoints: [web]
+      service: devices
+
+  middlewares:
+    authorize:
+      forwardAuth:
+        address: '{{ env "AUTH_SERVICE_URL" }}/api/auth/authorize'
+        trustForwardHeader: false
+        authRequestHeaders: [Authorization, Cookie, X-XSRF-TOKEN, Origin]
+
+  services:
+    frontend:
+      loadBalancer:
+        servers:
+          - url: http://frontend:80
+    auth:
+      loadBalancer:
+        servers:
+          - url: '{{ env "AUTH_SERVICE_URL" }}'
+    users:
+      loadBalancer:
+        servers:
+          - url: '{{ env "USER_SERVICE_URL" }}'
+    devices:
+      loadBalancer:
+        servers:
+          - url: '{{ env "DEVICE_SERVICE_URL" }}'
