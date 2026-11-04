@@ -43,6 +43,18 @@ Frontend-ul trimite cererile API prin gateway. Traefik directioneaza cererile si
 
 Serviciile comunica sincron prin HTTP REST. Fiecare detine propria baza PostgreSQL, cu migrari Flyway. Nu exista acces direct la baza altui microserviciu, chei straine intre baze sau broker de mesaje.
 
+### Diagrama UML de deployment
+
+Diagrama descrie instalarea locala pe Windows cu Docker Desktop: mediile de executie, cele opt containere, artefactele aplicatiei, bazele, volumele si conexiunile dintre noduri. Porturile corespund configuratiei locale din exemplele `.env`.
+
+![UML Deployment Diagram](docs/deployment.svg)
+
+- [Sursa draw.io](docs/deployment.drawio), editabila vizual in [diagrams.net](https://app.diagrams.net/). Deschideti fisierul prin `File > Open From > Device` sau trageti-l intr-o diagrama goala.
+- [Export SVG](docs/deployment.svg) pentru documentatie si [export PNG](docs/deployment.png) pentru inserare ca imagine.
+- [Varianta initiala PlantUML](docs/deployment.puml), pastrata ca alternativa cu asezare automata; exporturile de mai sus corespund variantei draw.io.
+
+Containerele sunt medii de executie, fisierele `app.jar` sunt artefactele backend, iar `dist/` reprezinta fisierele frontend servite de Nginx si executate in browser. Sageatile indica directia initierii comunicarii, cu protocolul si portul destinatiei. Maparea `8000:80` inseamna portul 8000 pe gazda si portul 80 in container.
+
 ### Modelul distribuit de date
 
 - User-service pastreaza profilul: UUID, username, prenume, nume, email si rol.
