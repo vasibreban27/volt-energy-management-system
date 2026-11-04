@@ -5,6 +5,11 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
+import jakarta.servlet.http.HttpServletRequest;
+import ro.utcn.ds.authservice.dto.request.CreateAccountRequest;
+import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
+import ro.utcn.ds.authservice.security.AccessTokenResolver;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.RestController;
 import ro.utcn.ds.authservice.api.AuthApi;
@@ -33,6 +38,14 @@ public class AuthController implements AuthApi {
     @Override
     public ResponseEntity<AuthUserResponse> register(RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserProfileResponse> createAccount(CreateAccountRequest request,
+                                                            HttpServletRequest servletRequest) {
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
+                .body(authService.createAccount(request, AccessTokenResolver.resolve(servletRequest)));
     }
 
     @Override

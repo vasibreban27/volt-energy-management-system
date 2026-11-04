@@ -1,6 +1,7 @@
 package ro.utcn.ds.authservice.service;
 
 import ro.utcn.ds.authservice.dto.request.LoginRequest;
+import ro.utcn.ds.authservice.dto.request.CreateAccountRequest;
 import ro.utcn.ds.authservice.dto.request.RegisterRequest;
 import ro.utcn.ds.authservice.dto.response.AuthUserResponse;
 import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
@@ -16,6 +17,8 @@ public interface AuthService {
      * @return the created profile without credentials
      */
     AuthUserResponse register(RegisterRequest request);
+
+    UserProfileResponse createAccount(CreateAccountRequest request, String administratorToken);
 
     /**
      * Verifies local credentials and creates a new refresh-token family.

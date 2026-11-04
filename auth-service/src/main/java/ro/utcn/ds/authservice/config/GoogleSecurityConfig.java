@@ -13,6 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import ro.utcn.ds.authservice.security.GoogleAuthenticationHandler;
+import ro.utcn.ds.authservice.security.GoogleAuthorizationRequestResolver;
 import ro.utcn.ds.authservice.security.SecuritySupport;
 
 /** Isolates the temporary OAuth handshake from the stateless application API. */
@@ -23,6 +24,7 @@ public class GoogleSecurityConfig {
 
     private final SecuritySupport securitySupport;
     private final GoogleAuthenticationHandler googleAuthenticationHandler;
+    private final GoogleAuthorizationRequestResolver googleAuthorizationRequestResolver;
 
     @Bean
     @Order(1)
@@ -41,6 +43,8 @@ public class GoogleSecurityConfig {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(securitySupport)
                         .accessDeniedHandler(securitySupport))
                 .oauth2Login(oauth -> oauth
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .authorizationRequestResolver(googleAuthorizationRequestResolver))
                         .authorizedClientRepository(new HttpSessionOAuth2AuthorizedClientRepository())
                         .successHandler(googleAuthenticationHandler)
                         .failureHandler(googleAuthenticationHandler));

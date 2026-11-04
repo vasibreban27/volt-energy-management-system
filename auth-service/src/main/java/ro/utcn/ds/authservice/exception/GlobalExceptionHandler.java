@@ -48,7 +48,7 @@ public class GlobalExceptionHandler {
                 exception.getStatus(),
                 exception.getMessage(),
                 request,
-                Map.of()
+                exception.getErrors()
         );
     }
 

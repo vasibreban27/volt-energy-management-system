@@ -134,17 +134,18 @@ public class AuthHelper {
      * @throws BusinessException if the UTF-8 representation exceeds 72 bytes
      */
     public void validatePasswordLength(String password) {
-        if (isPasswordLengthValid(password)) {
-            throw new BusinessException(ErrorMessages.PASSWORD_TOO_LONG, HttpStatus.BAD_REQUEST);
+        if (isPasswordTooLong(password)) {
+            throw new BusinessException(ErrorMessages.PASSWORD_TOO_LONG, HttpStatus.BAD_REQUEST,
+                    java.util.Map.of("password", ErrorMessages.PASSWORD_TOO_LONG));
         }
     }
 
     /**
      * Checks the UTF-8 byte limit before invoking BCrypt.
      * @param password the validated, non-null password
-     * @return whether the password fits within BCrypt's 72-byte limit
+     * @return whether the password exceeds BCrypt's 72-byte limit
      */
-    public boolean isPasswordLengthValid(String password) {
+    public boolean isPasswordTooLong(String password) {
         return password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES;
     }
 

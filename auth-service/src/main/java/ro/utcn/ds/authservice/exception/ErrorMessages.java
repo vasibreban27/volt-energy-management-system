@@ -11,7 +11,10 @@ public final class ErrorMessages {
     public static final String FORBIDDEN = "Access is denied or the CSRF token is invalid.";
     public static final String USER_NOT_FOUND = "User profile was not found.";
     public static final String PROFILE_ALREADY_EXISTS = "Username or email is already in use.";
+    public static final String EMAIL_ALREADY_EXISTS = "Email is already in use.";
+    public static final String USERNAME_ALREADY_EXISTS = "Username is already in use.";
     public static final String USER_SERVICE_UNAVAILABLE = "User service is unavailable.";
+    public static final String USER_SERVICE_TIMEOUT = "User service did not respond in time.";
     public static final String PASSWORD_TOO_LONG = "Password must not exceed 72 UTF-8 bytes.";
     public static final String INVALID_REQUEST = "Request validation failed.";
     public static final String INTERNAL_ERROR = "An unexpected error occurred.";

@@ -6,6 +6,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
+import ro.utcn.ds.authservice.dto.request.CreateAccountRequest;
+import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -46,6 +49,18 @@ public interface AuthApi {
     })
     @PostMapping("/register")
     ResponseEntity<AuthUserResponse> register(@Valid @RequestBody RegisterRequest request);
+
+    @Operation(summary = "Create a complete local account", description = "ADMIN only. Creates a profile and BCrypt credentials without changing the caller's session.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Account created"),
+            @ApiResponse(responseCode = "400", description = "Invalid profile or password"),
+            @ApiResponse(responseCode = "401", description = "Authentication required"),
+            @ApiResponse(responseCode = "403", description = "Administrator role or CSRF token required"),
+            @ApiResponse(responseCode = "409", description = "Username or email already exists")
+    })
+    @PostMapping("/admin/users")
+    ResponseEntity<UserProfileResponse> createAccount(@Valid @RequestBody CreateAccountRequest request,
+                                                     @Parameter(hidden = true) HttpServletRequest servletRequest);
 
     /**
      * Authenticates local credentials and sets access_token and refresh_token cookies.

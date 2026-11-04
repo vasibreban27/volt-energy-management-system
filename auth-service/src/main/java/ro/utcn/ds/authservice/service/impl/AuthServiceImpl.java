@@ -10,6 +10,7 @@ import ro.utcn.ds.authservice.client.UserServiceClient;
 import ro.utcn.ds.authservice.domain.AuthAccount;
 import ro.utcn.ds.authservice.domain.RefreshToken;
 import ro.utcn.ds.authservice.dto.request.LoginRequest;
+import ro.utcn.ds.authservice.dto.request.CreateAccountRequest;
 import ro.utcn.ds.authservice.dto.request.RegisterRequest;
 import ro.utcn.ds.authservice.dto.response.AuthUserResponse;
 import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
@@ -23,6 +24,7 @@ import ro.utcn.ds.authservice.service.AuthService;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @Slf4j
 @Service
@@ -40,28 +42,39 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthUserResponse register(RegisterRequest request) {
-        authHelper.validatePasswordLength(request.password());
-        String passwordHash = passwordEncoder.encode(request.password());
-        UserProfileResponse profile = userServiceClient.createUser(
-                authMapper.toCreateUserProfileRequest(request));
+        return authMapper.toAuthUserResponse(createLocalAccount(request.password(), () ->
+                userServiceClient.createUser(authMapper.toCreateUserProfileRequest(request))));
+    }
+
+    @Override
+    @Transactional
+    public UserProfileResponse createAccount(CreateAccountRequest request, String administratorToken) {
+        return createLocalAccount(request.password(), () -> userServiceClient.createUser(
+                authMapper.toCreateUserProfileRequest(request), administratorToken));
+    }
+
+    private UserProfileResponse createLocalAccount(String password, Supplier<UserProfileResponse> createProfile) {
+        authHelper.validatePasswordLength(password);
+        String passwordHash = passwordEncoder.encode(password);
+        UserProfileResponse profile = createProfile.get();
         try {
             accountRepository.saveAndFlush(authMapper.toLocalAuthAccount(profile.id(), passwordHash));
         } catch (RuntimeException exception) {
             try {
                 userServiceClient.deleteUser(profile.id());
             } catch (RuntimeException cleanupException) {
-                log.error("Registration profile cleanup failed: userId={}", profile.id());
+                log.error("Account profile cleanup failed: userId={}", profile.id());
             }
             throw exception;
         }
-        log.info("Registered local account: userId={}", profile.id());
-        return authMapper.toAuthUserResponse(profile);
+        log.info("Created local account: userId={}", profile.id());
+        return profile;
     }
 
     @Override
     @Transactional
     public Session login(LoginRequest request) {
-        if (authHelper.isPasswordLengthValid(request.password())) {
+        if (authHelper.isPasswordTooLong(request.password())) {
             throw unauthorized(ErrorMessages.INVALID_CREDENTIALS);
         }
         UserProfileResponse profile = userServiceClient.findByUsername(request.username());

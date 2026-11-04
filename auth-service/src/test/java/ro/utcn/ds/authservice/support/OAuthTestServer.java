@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
 
 /** Local-only OIDC and profile HTTP fixtures; production has no test identity endpoints. */
 public class OAuthTestServer implements AutoCloseable {
@@ -67,6 +68,11 @@ public class OAuthTestServer implements AutoCloseable {
 
     public int profileCount() {
         return profiles.size();
+    }
+
+    @SuppressWarnings("unchecked")
+    public void seedProfile(UserProfileResponse profile) {
+        profiles.put(profile.id(), mapper.convertValue(profile, Map.class));
     }
 
     public void usersUnavailable() {
@@ -149,8 +155,15 @@ public class OAuthTestServer implements AutoCloseable {
             return;
         }
         var key = Keys.hmacShaKeyFor(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="));
-        Jwts.parser().verifyWith(key).requireIssuer("auth-service").require("token_type", "service")
-                .require("role", "SERVICE").build().parseSignedClaims(authorization.substring(7));
+        var claims = Jwts.parser().verifyWith(key).requireIssuer("auth-service")
+                .build().parseSignedClaims(authorization.substring(7)).getPayload();
+        boolean service = "service".equals(claims.get("token_type"))
+                && "SERVICE".equals(claims.get("role")) && "auth-service".equals(claims.getSubject());
+        boolean admin = "access".equals(claims.get("token_type")) && "ADMIN".equals(claims.get("role"));
+        if (!service && !admin) {
+            send(exchange, 403, Map.of());
+            return;
+        }
         if (usersUnavailable) {
             send(exchange, 503, Map.of());
             return;
@@ -164,15 +177,17 @@ public class OAuthTestServer implements AutoCloseable {
             send(exchange, found.isPresent() ? 200 : 404, found.orElse(Map.of()));
         } else if (path.equals("/api/users") && exchange.getRequestMethod().equals("POST")) {
             Map<String, Object> profile = mapper.readValue(exchange.getRequestBody(), Map.class);
-            if (profile.containsKey("password") || !"CLIENT".equals(profile.get("role"))) {
+            if (profile.containsKey("password") || (!admin && !"CLIENT".equals(profile.get("role")))) {
                 send(exchange, 400, Map.of());
                 return;
             }
-            boolean duplicate = profiles.values().stream().anyMatch(existing ->
-                    existing.get("email").equals(profile.get("email"))
-                            || existing.get("username").equals(profile.get("username")));
-            if (duplicate) {
-                send(exchange, 409, Map.of());
+            boolean duplicateUsername = profiles.values().stream().anyMatch(existing ->
+                    existing.get("username").equals(profile.get("username")));
+            boolean duplicateEmail = profiles.values().stream().anyMatch(existing ->
+                    existing.get("email").toString().equalsIgnoreCase(profile.get("email").toString()));
+            if (duplicateUsername || duplicateEmail) {
+                send(exchange, 409, Map.of("status", 409, "message", duplicateUsername
+                        ? "Username is already in use." : "Email is already in use."));
                 return;
             }
             UUID id = UUID.randomUUID();

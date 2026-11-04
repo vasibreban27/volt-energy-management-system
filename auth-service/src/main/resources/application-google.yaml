@@ -9,6 +9,10 @@ spring:
             scope: openid,email,profile
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
 
+app:
+  oauth2:
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+
 server:
   servlet:
     session:

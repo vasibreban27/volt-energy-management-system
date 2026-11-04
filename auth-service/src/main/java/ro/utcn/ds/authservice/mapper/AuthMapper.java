@@ -8,6 +8,7 @@ import ro.utcn.ds.authservice.dto.request.CreateUserProfileRequest;
 import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
 import ro.utcn.ds.authservice.domain.AuthAccount;
 import ro.utcn.ds.authservice.dto.request.RegisterRequest;
+import ro.utcn.ds.authservice.dto.request.CreateAccountRequest;
 import ro.utcn.ds.authservice.dto.response.AuthUserResponse;
 
 import java.util.UUID;
@@ -17,6 +18,8 @@ import java.util.UUID;
         unmappedTargetPolicy = ReportingPolicy.ERROR
 )
 public interface AuthMapper {
+
+    CreateUserProfileRequest toCreateUserProfileRequest(CreateAccountRequest request);
 
     @Mapping(target = "role", constant = "CLIENT")
     CreateUserProfileRequest toCreateUserProfileRequest(RegisterRequest request);

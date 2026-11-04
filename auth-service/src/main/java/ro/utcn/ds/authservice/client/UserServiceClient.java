@@ -12,7 +12,11 @@ import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
 import ro.utcn.ds.authservice.exception.BusinessException;
 import ro.utcn.ds.authservice.exception.ErrorMessages;
 import ro.utcn.ds.authservice.service.JwtService;
+import tools.jackson.databind.ObjectMapper;
 
+import java.util.Map;
+import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -21,15 +25,20 @@ import java.util.function.Supplier;
 public class UserServiceClient {
 
     private final RestClient restClient;
+    private final ObjectMapper objectMapper;
 
     public UserServiceClient(
             RestClient.Builder builder,
             JwtService jwtService,
+            ObjectMapper objectMapper,
             @Value("${clients.user-service.base-url}") String baseUrl
     ) {
+        this.objectMapper = objectMapper;
         this.restClient = builder.baseUrl(baseUrl)
                 .requestInterceptor((request, body, execution) -> {
-                    request.getHeaders().setBearerAuth(jwtService.createServiceToken());
+                    if (!request.getHeaders().containsHeader("Authorization")) {
+                        request.getHeaders().setBearerAuth(jwtService.createServiceToken());
+                    }
                     return execution.execute(request, body);
                 }).build();
     }
@@ -37,6 +46,12 @@ public class UserServiceClient {
     /** Creates a profile without sending credentials to user-service. */
     public UserProfileResponse createUser(CreateUserProfileRequest request) {
         return execute(() -> restClient.post().uri("/api/users")
+                .body(request).retrieve().body(UserProfileResponse.class));
+    }
+
+    public UserProfileResponse createUser(CreateUserProfileRequest request, String administratorToken) {
+        return execute(() -> restClient.post().uri("/api/users")
+                .headers(headers -> headers.setBearerAuth(administratorToken))
                 .body(request).retrieve().body(UserProfileResponse.class));
     }
 
@@ -91,20 +106,48 @@ public class UserServiceClient {
             }
             return result;
         } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == 401) {
+                throw new BusinessException(ErrorMessages.UNAUTHORIZED, HttpStatus.UNAUTHORIZED);
+            }
+            if (exception.getStatusCode().value() == 403) {
+                throw new BusinessException(ErrorMessages.FORBIDDEN, HttpStatus.FORBIDDEN);
+            }
             if (exception.getStatusCode().value() == 404) {
                 throw new BusinessException(ErrorMessages.USER_NOT_FOUND, HttpStatus.NOT_FOUND);
             }
             if (exception.getStatusCode().value() == 409) {
-                throw new BusinessException(ErrorMessages.PROFILE_ALREADY_EXISTS, HttpStatus.CONFLICT);
+                throw conflict(exception);
             }
             log.warn("User service request failed: status={}", exception.getStatusCode().value());
             throw new BusinessException(ErrorMessages.USER_SERVICE_UNAVAILABLE,
                     HttpStatus.SERVICE_UNAVAILABLE);
         } catch (RestClientException exception) {
-            log.warn("User service communication failed: exception={}",
-                    exception.getClass().getSimpleName());
+            Throwable cause = exception.getMostSpecificCause();
+            // Exception messages can contain request data; log only the cause type.
+            log.warn("User service communication failed: exception={}, cause={}",
+                    exception.getClass().getSimpleName(), cause.getClass().getSimpleName());
+            if (exception.contains(SocketTimeoutException.class) || exception.contains(HttpTimeoutException.class)) {
+                throw new BusinessException(ErrorMessages.USER_SERVICE_TIMEOUT, HttpStatus.GATEWAY_TIMEOUT);
+            }
             throw new BusinessException(ErrorMessages.USER_SERVICE_UNAVAILABLE,
                     HttpStatus.SERVICE_UNAVAILABLE);
         }
+    }
+
+    private BusinessException conflict(RestClientResponseException exception) {
+        try {
+            String message = objectMapper.readTree(exception.getResponseBodyAsString())
+                    .path("message").asString();
+            // Preserve only recognized public errors, never arbitrary upstream details.
+            if (ErrorMessages.EMAIL_ALREADY_EXISTS.equals(message)) {
+                return new BusinessException(message, HttpStatus.CONFLICT, Map.of("email", message));
+            }
+            if (ErrorMessages.USERNAME_ALREADY_EXISTS.equals(message)) {
+                return new BusinessException(message, HttpStatus.CONFLICT, Map.of("username", message));
+            }
+        } catch (RuntimeException ignored) {
+            // An empty or malformed conflict body must still remain a 409.
+        }
+        return new BusinessException(ErrorMessages.PROFILE_ALREADY_EXISTS, HttpStatus.CONFLICT);
     }
 }

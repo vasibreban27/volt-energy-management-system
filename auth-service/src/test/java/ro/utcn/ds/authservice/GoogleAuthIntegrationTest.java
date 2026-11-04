@@ -300,13 +300,95 @@ class GoogleAuthIntegrationTest {
         assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).contains("unrelated=value; Path=/");
     }
 
+    @Test
+    void browserGoogleLoginSetsCookiesAndRedirectsToFrontendWithoutTokensInUrl() throws Exception {
+        MvcResult result = googleLogin(Map.of(), true);
+        assertThat(result.getResponse().getStatus()).isEqualTo(303);
+        assertThat(result.getResponse().getHeader("Location"))
+                .isEqualTo("http://localhost:5173/auth/google/callback");
+        assertThat(result.getResponse().getContentAsString()).isEmpty();
+        mockMvc.perform(get("/api/auth/me").cookie(responseCookie(result, "access_token")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("CLIENT"));
+        assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).anySatisfy(header ->
+                assertThat(header).startsWith("refresh_token=").contains("HttpOnly"));
+    }
+
+    @Test
+    void browserGoogleConflictRedirectsWithSafeErrorAndNeverLinksExistingEmail() throws Exception {
+        googleLogin(Map.of());
+        MvcResult result = googleLogin(Map.of("sub", "another-google-subject"), true);
+        assertThat(result.getResponse().getStatus()).isEqualTo(303);
+        assertThat(result.getResponse().getHeader("Location"))
+                .isEqualTo("http://localhost:5173/auth/google/callback?error=email_conflict");
+        assertThat(result.getResponse().getCookie("access_token")).isNull();
+        assertThat(accountRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void cancelledBrowserConsentRedirectsWithoutLeakingProviderDetails() throws Exception {
+        MvcResult start = beginGoogle(true);
+        var session = (MockHttpSession) start.getRequest().getSession(false);
+        String state = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl())
+                .build().getQueryParams().getFirst("state");
+        mockMvc.perform(get("/login/oauth2/code/google").session(session)
+                        .param("state", UriUtils.decode(state, StandardCharsets.UTF_8))
+                        .param("error", "access_denied").param("error_description", "private-provider-detail"))
+                .andExpect(status().isSeeOther())
+                .andExpect(header().string("Location", "http://localhost:5173/auth/google/callback?error=authentication_failed"));
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void browserGoogleUserServiceOutageRedirectsWithServiceError() throws Exception {
+        PROVIDER.usersUnavailable();
+        MvcResult result = googleLogin(Map.of(), true);
+        assertThat(result.getResponse().getStatus()).isEqualTo(303);
+        assertThat(result.getResponse().getHeader("Location"))
+                .isEqualTo("http://localhost:5173/auth/google/callback?error=service_unavailable");
+        assertThat(accountRepository.count()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"email", "username"})
+    void localRegistrationPropagatesTheSpecificUserServiceConflict(String duplicateField) throws Exception {
+        MvcResult csrf = csrf();
+        var initial = Map.of("username", "original", "firstName", "Local", "lastName", "User",
+                "email", "original@example.com", "password", "TestPassword123!");
+        mockMvc.perform(post("/api/auth/register").cookie(responseCookie(csrf, "XSRF-TOKEN"))
+                        .header("X-XSRF-TOKEN", csrfToken(csrf)).contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsBytes(initial)))
+                .andExpect(status().isCreated());
+        var duplicate = new java.util.HashMap<>(initial);
+        duplicate.put(duplicateField.equals("email") ? "username" : "email",
+                duplicateField.equals("email") ? "different" : "different@example.com");
+        String expectedMessage = duplicateField.equals("email") ? "Email is already in use." : "Username is already in use.";
+        mockMvc.perform(post("/api/auth/register").cookie(responseCookie(csrf, "XSRF-TOKEN"))
+                        .header("X-XSRF-TOKEN", csrfToken(csrf)).contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsBytes(duplicate)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(expectedMessage))
+                .andExpect(jsonPath("$.errors." + duplicateField).value(expectedMessage));
+        assertThat(accountRepository.count()).isEqualTo(1);
+        assertThat(PROVIDER.profileCount()).isEqualTo(1);
+    }
+
     private MvcResult beginGoogle() throws Exception {
-        return mockMvc.perform(get("/oauth2/authorization/google"))
+        return beginGoogle(false);
+    }
+
+    private MvcResult beginGoogle(boolean webFlow) throws Exception {
+        var request = get("/oauth2/authorization/google");
+        if (webFlow) request.param("flow", "web");
+        return mockMvc.perform(request)
                 .andExpect(status().is3xxRedirection()).andReturn();
     }
 
     private MvcResult googleLogin(Map<String, Object> claims) throws Exception {
-        MvcResult start = beginGoogle();
+        return googleLogin(claims, false);
+    }
+
+    private MvcResult googleLogin(Map<String, Object> claims, boolean webFlow) throws Exception {
+        MvcResult start = beginGoogle(webFlow);
         var params = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl())
                 .build().getQueryParams();
         String code = UUID.randomUUID().toString();

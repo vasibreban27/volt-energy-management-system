@@ -33,11 +33,13 @@ public class GoogleAuthenticationHandler implements AuthenticationSuccessHandler
     private final AuthCookieHelper authCookieHelper;
     private final SecuritySupport securitySupport;
     private final ObjectMapper objectMapper;
+    private final OAuthFrontendRedirect frontendRedirect;
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException {
         AuthService.Session session;
+        boolean webFlow = frontendRedirect.isWebFlow(request);
         try {
             if (!(authentication instanceof OAuth2AuthenticationToken oauth)
                     || !"google".equals(oauth.getAuthorizedClientRegistrationId())
@@ -47,18 +49,24 @@ public class GoogleAuthenticationHandler implements AuthenticationSuccessHandler
             session = googleAuthService.login(user.getIdToken());
         } catch (BusinessException exception) {
             clearOAuthState(request, response);
-            securitySupport.writeError(request, response, exception.getStatus(), exception.getMessage());
+            if (webFlow) frontendRedirect.failure(response, exception.getStatus(), exception.getMessage());
+            else securitySupport.writeError(request, response, exception.getStatus(), exception.getMessage());
             return;
         } catch (RuntimeException exception) {
             // Provider exception messages may contain authorization codes or tokens.
             log.error("Google session creation failed: exception={}", exception.getClass().getSimpleName());
             clearOAuthState(request, response);
-            securitySupport.writeError(request, response, HttpStatus.INTERNAL_SERVER_ERROR, ErrorMessages.INTERNAL_ERROR);
+            if (webFlow) frontendRedirect.failure(response, HttpStatus.INTERNAL_SERVER_ERROR, ErrorMessages.INTERNAL_ERROR);
+            else securitySupport.writeError(request, response, HttpStatus.INTERNAL_SERVER_ERROR, ErrorMessages.INTERNAL_ERROR);
             return;
         }
         clearOAuthState(request, response);
         authCookieHelper.sessionHeaders(session).forEach((name, values) ->
                 values.forEach(value -> response.addHeader(name, value)));
+        if (webFlow) {
+            frontendRedirect.success(response);
+            return;
+        }
         response.setStatus(HttpStatus.OK.value());
         response.setContentType("application/json");
         objectMapper.writeValue(response.getOutputStream(), new AuthResponse(session.user(), session.expiresIn()));
@@ -67,8 +75,10 @@ public class GoogleAuthenticationHandler implements AuthenticationSuccessHandler
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
                                         AuthenticationException exception) throws IOException {
+        boolean webFlow = frontendRedirect.isWebFlow(request);
         clearOAuthState(request, response);
-        securitySupport.writeError(request, response, HttpStatus.UNAUTHORIZED, ErrorMessages.GOOGLE_AUTHENTICATION_FAILED);
+        if (webFlow) frontendRedirect.failure(response, HttpStatus.UNAUTHORIZED, ErrorMessages.GOOGLE_AUTHENTICATION_FAILED);
+        else securitySupport.writeError(request, response, HttpStatus.UNAUTHORIZED, ErrorMessages.GOOGLE_AUTHENTICATION_FAILED);
     }
 
     private void clearOAuthState(HttpServletRequest request, HttpServletResponse response) {

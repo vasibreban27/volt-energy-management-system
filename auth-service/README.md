@@ -1,164 +1,132 @@
-# Authentication service
+# Auth Service
 
-Local authentication uses the existing username/profile model and `ADMIN` / `CLIENT`
-roles. `CLIENT` is the application's equivalent of the roadmap's default `MEMBER`.
-Profiles stay in user-service; BCrypt credentials and refresh-token hashes stay in
-auth-service. No password is sent to user-service.
+Microserviciul de autentificare al aplicatiei Energy Management System. Gestioneaza conturile locale, autentificarea cu Google, emiterea sesiunilor si verificarea accesului prin gateway.
 
-## Configuration
+Profilurile sunt administrate de `user-service`. Auth-service pastreaza credentialele si sesiunile, folosind ID-ul profilului pentru legatura dintre cele doua baze de date.
 
-Use Java 21. Configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` for each service's
-own PostgreSQL database. Flyway uses the existing migrations; Hibernate validates
-the schema.
+## Tehnologii si organizare
 
-Set **the same `JWT_SECRET` and `JWT_ISSUER` in auth-service and user-service**.
-`JWT_SECRET` must be a Base64-encoded random key containing at least 32 bytes.
-It has no hardcoded fallback. HS256 is used for this local microservice setup;
-every service holding the shared secret can sign tokens and must be trusted.
+Java 21, Spring Boot 4.1.1, Maven Wrapper, Spring Security, OAuth2/OIDC, JWT HS256, Spring Data JPA, PostgreSQL 17, Flyway, BCrypt, MapStruct, Lombok, OpenAPI/Swagger si Actuator.
 
-| Variable | Default | Purpose |
+Codul aplicatiei se afla in `src/main/java/ro/utcn/ds/authservice`:
+
+| Pachet | Responsabilitate |
+| --- | --- |
+| `api`, `controller` | Contractele HTTP si preluarea cererilor |
+| `service`, `service/impl` | Inregistrare, login, refresh si autentificare Google |
+| `security`, `config` | Validarea JWT, CSRF, Google si autorizarea gateway-ului |
+| `client` | Apeluri HTTP catre user-service |
+| `domain`, `repository` | Conturi si refresh token-uri persistate |
+| `dto`, `mapper` | Date de intrare/iesire si transformari |
+| `helper` | Operatii comune pentru autentificare si cookie-uri |
+| `exception`, `aspect` | Raspunsuri de eroare si jurnalizare |
+
+Migrarile SQL sunt in `src/main/resources/db/migration`, iar testele in `src/test`.
+
+## Model de date
+
+| Tabela | Date principale |
+| --- | --- |
+| `auth_accounts` | ID cont, `user_id` unic, `password_hash`, `google_subject`, `enabled`, timestamp-uri |
+| `refresh_tokens` | Cont, hash token, familie de token-uri, expirare, revocare si creare |
+
+`user_id` identifica profilul din user-service. Nu exista cheie straina intre bazele microserviciilor. Un cont are cel putin o metoda de autentificare: parola locala sau identitate Google. Refresh token-urile apartin contului printr-o cheie straina locala.
+
+Parolele locale sunt salvate cu BCrypt, cost 12. Refresh token-urile sunt aleatoare, iar in baza se salveaza doar hash-ul SHA-256. Subiectul JWT este UUID-ul profilului; schimbarea username-ului nu schimba identitatea contului.
+
+## API
+
+Prefix: `/api/auth`. Structura completa a cererilor si raspunsurilor este disponibila in Swagger.
+
+| Metoda si ruta | Acces | Rezultat |
 | --- | --- | --- |
-| `SERVER_PORT` | `8083` in auth-service | HTTP port; user-service already requires its own port |
-| `USER_SERVICE_BASE_URL` | `http://localhost:8081` | Direct address of user-service |
-| `JWT_ISSUER` | `auth-service` | Required JWT issuer |
-| `JWT_ACCESS_TOKEN_TTL` | `15m` | Access-token lifetime |
-| `JWT_REFRESH_TOKEN_TTL` | `7d` | Lifetime of each newly issued refresh token |
-| `COOKIE_SECURE` | `false` | Use `true` when serving over HTTPS |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated explicit frontend origins |
+| `GET /csrf` | Public | Token CSRF si cookie pentru cererile care modifica date |
+| `POST /register` | Public | Creeaza profil CLIENT si credentiale locale; `201` |
+| `POST /login` | Public | Verifica username/parola si seteaza cookie-urile sesiunii |
+| `POST /refresh` | Refresh token valid | Roteaza refresh token-ul si emite un access token nou |
+| `POST /logout` | Operatie idempotenta | Revoca familia refresh token-ului si sterge cookie-urile; `204` |
+| `POST /logout-all` | Autentificat | Revoca toate familiile refresh ale contului; `204` |
+| `GET /me` | Autentificat | Returneaza profilul curent |
+| `POST /admin/users` | ADMIN | Creeaza cont complet, cu profil, rol si parola; `201` |
 
-For local use, access both services through `localhost` with their respective
-ports. Cookies are host-only: `users.localhost` and `localhost` do not share them.
-With a proxy, serve `/api/auth` and `/api/users` under one host and route them to
-their respective services. No cookie Domain is configured.
+`POST /register` primeste `username`, `firstName`, `lastName`, `email`, `password`. Inregistrarea publica nu permite alegerea rolului ADMIN si nu autentifica automat utilizatorul. Endpoint-ul de administrare primeste suplimentar `role` si pastreaza sesiunea administratorului care a creat contul.
 
-## HTTP contract
+`GET /api/auth/authorize` este endpoint-ul intern folosit de Traefik ForwardAuth. Nu este expus prin gateway si nu reprezinta un flux de autentificare pentru utilizator.
 
-First call `GET /api/auth/csrf` with cookies enabled. It sets `XSRF-TOKEN` and
-returns `{ token, headerName, parameterName }`. Send the returned token in
-`X-XSRF-TOKEN` on every POST, PUT and DELETE using cookies, including register,
-login, refresh and logout. Browser requests must use `credentials: 'include'`.
-Fetch a fresh CSRF token if cookies were cleared. This uses Spring Security's
-[cookie CSRF support](https://docs.spring.io/spring-security/reference/7.0/servlet/exploits/csrf.html).
+## Fluxul unui cont local
 
-| Method | Path | Body | Result |
+1. Auth-service valideaza cererea si hash-uieste parola.
+2. Creeaza profilul in user-service. Inregistrarea publica foloseste un JWT intern scurt, cu autoritate SERVICE, limitata la crearea unui CLIENT. Crearea din admin transmite autorizarea administratorului.
+3. Salveaza credentialele asociate ID-ului primit.
+4. Daca salvarea credentialelor esueaza, incearca stergerea compensatorie a profilului. Operatia implica doua baze si nu este o tranzactie distribuita; o compensare esuata este jurnalizata.
+5. La login, cauta profilul dupa username, verifica BCrypt si emite sesiunea.
+
+Un profil introdus numai in baza user-service nu poate fi folosit pentru login local pana nu are credentiale in auth-service.
+
+## Sesiuni, cookie-uri si CSRF
+
+| Cookie | HttpOnly | Path | Scop |
 | --- | --- | --- | --- |
-| GET | `/api/auth/csrf` | — | CSRF token and cookie |
-| POST | `/api/auth/register` | `{ username, firstName, lastName, email, password }` | `201` profile; always `CLIENT` |
-| POST | `/api/auth/login` | `{ username, password }` | `200` `{ user, expiresIn }` and session cookies |
-| POST | `/api/auth/refresh` | — | `200` `{ user, expiresIn }` and replacement cookies |
-| POST | `/api/auth/logout` | — | `204`, revokes the session and clears cookies |
-| POST | `/api/auth/logout-all` | — | Requires access token; `204`, revokes all refresh tokens and clears cookies |
-| GET | `/api/auth/me` | — | Requires access token; returns the current profile |
+| `access_token` | Da | `/` | JWT pentru acces la API |
+| `refresh_token` | Da | `/api/auth` | Reinnoirea sesiunii |
+| `XSRF-TOKEN` | Nu | `/` | Protectie CSRF; valoarea este trimisa in header |
 
-`access_token` is HttpOnly, SameSite=Lax, Path=/; `refresh_token` is HttpOnly,
-SameSite=Lax, Path=/api/auth. Tokens are never returned in JSON. Refresh/logout
-read the refresh cookie; an expired access cookie does not prevent them from
-working. Bearer access tokens are also accepted for protected endpoints.
-Cookie writes require CSRF; missing/invalid CSRF returns `403`. With valid CSRF,
-invalid credentials or session tokens return `401`. Role violations return `403`.
+Cookie-urile folosesc `SameSite=Lax`. `Secure` este controlat prin `COOKIE_SECURE`: `false` pentru HTTP local, `true` pentru o instalare HTTPS. Token-urile de autentificare nu sunt returnate in JSON si nu sunt pastrate in localStorage de frontend.
 
-Refresh tokens contain 32 random bytes and are stored as SHA-256 hashes. Refresh
-rotates the token within the same family. Reusing a revoked token returns `401`
-and revokes that family's remaining tokens. Account locks serialize refresh,
-session issuance and logout-all. Logout is idempotent and revokes its family;
-logout-all revokes every family for the account. Already issued access JWTs remain
-valid until their short expiry, including after logout or role changes.
+Pentru cererile POST, inclusiv login/register, clientul obtine mai intai token-ul de la `GET /api/auth/csrf` si trimite header-ul `X-XSRF-TOKEN`. Frontend-ul implementeaza automat acest flux.
 
-## User-service integration
+Refresh-ul foloseste rotatie si detectia reutilizarii: prezentarea unui refresh token revocat poate revoca intreaga familie. Logout-ul revoca refresh token-uri; un access JWT deja emis poate ramane valid la validarea directa pana la expirare. Duratele sunt configurabile, exemplele folosind 15 minute pentru access si 7 zile pentru refresh.
 
-The existing API/service/repository now supports
-`GET /api/users/by-username?username=...`, restricted to auth-service. Calls from
-auth-service use an internally signed, 60-second service token. The internal
-authority is not a user role and cannot be requested through public registration.
+La ForwardAuth se verifica si starea actuala a contului, profilului si rolului. Gateway-ul poate respinge un cont dezactivat, un profil sters sau un rol modificat fara a se baza exclusiv pe rolul vechi din JWT.
 
-User-service validates JWTs from Bearer headers or the access cookie. Creating a
-profile requires ADMIN or the internal service (which can only create CLIENT).
-Listing and updating profiles require ADMIN. Reading a profile requires its owner,
-ADMIN or the internal service. Deleting requires ADMIN or the internal service
-(for registration compensation). Authentication protects all other endpoints by
-default, except health and API documentation.
+## Autentificare Google
 
-Registration tries to remove the newly created profile if persisting credentials
-fails. This is a synchronous compensation, not a distributed transaction; if the
-cleanup request also fails, its profile ID is logged for manual cleanup.
+Activarea necesita `SPRING_PROFILES_ACTIVE=dev,google`, `GOOGLE_CLIENT_ID` si `GOOGLE_CLIENT_SECRET` in `.env`.
 
-The existing device-service client forwards the caller's access token when
-checking a user and preserves authentication/authorization failures. Other resource services need their own JWT validation to protect
-their endpoints; auth-service cannot enforce security inside another process.
+- Pornire din browser: `http://localhost:8083/oauth2/authorization/google?flow=web`.
+- Callback de configurat in Google Cloud: `http://localhost:8083/login/oauth2/code/google`.
+- Dupa succes, browserul revine la `http://localhost:8000/auth/google/callback`, folosind `FRONTEND_BASE_URL`.
+- Identitatea este legata de `google_subject`, nu de username-ul editabil.
+- Un cont Google nou primeste profil CLIENT si nu are implicit parola locala.
+- Daca emailul apartine deja unui cont local, aplicatia nu leaga automat cele doua identitati.
 
-## Google login and registration
+Parola Google nu este transmisa aplicatiei si nu functioneaza in formularul local. Nu sunt implementate asocierea manuala Google/local, setarea unei parole pentru un cont exclusiv Google sau recuperarea parolei.
 
-Enable the `google` Spring profile in the IntelliJ run configuration (use
-`dev,google` if `dev` is already active), and provide `GOOGLE_CLIENT_ID` and
-`GOOGLE_CLIENT_SECRET` alongside the existing database/JWT/cookie variables.
-The optional `application-google.yaml` configures Spring Security's OAuth2/OIDC
-client; local authentication can still run without that profile or Google secrets.
+## Configurare si pornire
 
-Create a **Web application** OAuth client in Google Cloud Console with the exact
-authorized redirect URI:
+Pornirea recomandata este cea a intregii aplicatii, descrisa in [README-ul general](../README.md). Din `reverse-proxy`:
 
-```text
-http://localhost:8083/login/oauth2/code/google
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
 
-Start the flow by opening this address in a browser:
+La prima configurare, copiati `.env.example` in `.env` doar daca fisierul nu exista si completati:
 
-```text
-http://localhost:8083/oauth2/authorization/google
-```
+| Variabile | Utilizare |
+| --- | --- |
+| `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `DB_URL` | PostgreSQL; in Docker URL-ul foloseste `auth-db:5432` |
+| `AUTH_DB_HOST_PORT`, `AUTH_APP_PORT`, `SERVER_PORT` | Porturi publicate si portul aplicatiei |
+| `AUTH_DB_VOLUME` | Volum extern persistent; exemplu `sd-auth-db-data` |
+| `JWT_SECRET`, `JWT_ISSUER` | Aceleasi valori in toate cele trei servicii; secret Base64 de minimum 32 bytes |
+| `JWT_ACCESS_TOKEN_TTL`, `JWT_REFRESH_TOKEN_TTL` | Durata token-urilor |
+| `USER_SERVICE_BASE_URL` | Adresa interna user-service |
+| `COOKIE_SECURE`, `CORS_ALLOWED_ORIGINS` | Politica cookie-urilor si originile frontend acceptate |
+| `SPRING_PROFILES_ACTIVE`, `APP_ENVIRONMENT` | Profilul si mediul aplicatiei |
+| `FRONTEND_BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Redirect frontend si configurare Google optionala |
+| `JAVA_TOOL_OPTIONS` | Optiuni JVM, inclusiv heap pentru Docker |
 
-Spring Security validates Google's signed ID token, issuer, audience, expiry and
-nonce, and matches the authorization response to the stored OAuth state. The
-application additionally requires `email_verified=true` and a nonblank email.
-The requested scopes are `openid`, `email`, `profile`. See
-[Spring OAuth2 Login](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/core.html)
-and [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
+`.env` este citit de Docker Compose. Pentru rulare din IDE, configurati explicit variabilele, `DB_URL` cu `localhost:5436` si `USER_SERVICE_BASE_URL=http://localhost:8081`. Spring Boot nu importa automat `.env`.
 
-Account resolution is deliberately explicit:
+Compose-ul propriu porneste serviciul si baza sa, dar autentificarea necesita user-service, reteaua externa `sd-proxy` si volumul extern configurat. Scriptul general pregateste resursele lipsa.
 
-- A known, enabled `googleSubject` logs in to its existing profile. The stable
-  Google `sub` identifies the account; a changed Google email does not relink or
-  overwrite an existing profile.
-- A new subject with an unused email creates a CLIENT profile and an auth account
-  with `googleSubject` set and `passwordHash=null`. Its generated
-  `google_<UUID>` username fits the existing 50-character limit. New profiles
-  require a valid email, first name and last name within the existing size limits;
-  missing names return `400`, without inventing placeholder profile data.
-- An email already owned by any other profile, including a LOCAL account, returns
-  `409`. The lookup ignores email case. **Verified email alone never links
-  accounts.** Linking would require a separate, explicitly authenticated feature.
-- An unverified email, disabled account, cancelled consent or invalid OAuth
-  response returns `401`; user-service communication failures return `503`.
+## Documentatie si verificare
 
-Both login methods use `AuthService.issueTokens(profile)` and `AuthCookieHelper`.
-The callback returns `{ user, expiresIn }` with application access/refresh cookies,
-not Google tokens. Provider tokens are held only in the temporary OAuth session,
-which is invalidated after success or failure. The `AUTH_OAUTH_STATE` cookie is
-HttpOnly, SameSite=Lax, and follows `COOKIE_SECURE`; its session expires after
-five minutes. The API remains stateless and does not accept OAuth sessions as
-authentication. No schema migration is needed for these existing columns.
+- [Swagger](http://localhost:8083/swagger-ui/index.html).
+- [OpenAPI](http://localhost:8083/v3/api-docs).
+- [Health](http://localhost:8083/actuator/health).
+- Teste backend: `./mvnw test` sau `.\mvnw.cmd test` pe Windows, cu Java 21 si Docker pentru Testcontainers.
+- Testare integrata: [instructiunile Docker](../reverse-proxy/README.md#testare).
 
-After the callback, open `http://localhost:8083/api/auth/me` in the **same browser**.
-Before POST requests, fetch `/api/auth/csrf` again because OAuth completion clears
-the previous CSRF cookie. Browser cookies are separate from Postman's cookie jar.
-Refresh, logout and logout-all work exactly as for local users.
+Testele acopera logica de autentificare, integrarea HTTP, persistenta si securitatea. Build-ul imaginii Docker omite testele; acestea se ruleaza separat.
 
-There are no ticket/project controllers in this repository, so the roadmap's
-ticket-specific roles and `@PreAuthorize` rules are not introduced here. Existing
-roles and the user profile shape are preserved.
-
-## Local verification
-
-Run `./mvnw.cmd test` separately in auth-service and user-service with Java 21 and
-Docker running. Testcontainers creates temporary PostgreSQL 17 databases, leaving
-the development databases untouched. Test keys/credentials live only in test
-configuration.
-
-The auth suite exercises the real Spring OAuth filters, authorization-code
-exchange over local HTTP, RSA-signed ID-token verification, account creation and
-conflicts, cookie-based API authentication, refresh rotation/replay detection,
-logout/logout-all, and local-password login. Its test-only OIDC/profile server
-simulates Google and user-service; it never calls Google or introduces production
-test-login endpoints. The user-service suite separately covers the real email
-lookup and JWT/role enforcement against PostgreSQL. Google consent with a real
-Google account is the final browser check after configuring credentials.
+Erori relevante: `400` pentru cereri invalide, `401` pentru credentiale/sesiune invalida, `403` pentru acces sau CSRF, `409` pentru username/email duplicat, `503` pentru indisponibilitatea user-service si `504` pentru timeout. Conflictele de profil sunt propagate ca atare, fara a fi transformate generic in indisponibilitate.
