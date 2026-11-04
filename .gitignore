@@ -1,0 +1,9 @@
+/auth-service/
+/user-service/
+/device-service/
+/frontend/
+/reverse-proxy/
+
+.env
+.env.*
+!.env.example
