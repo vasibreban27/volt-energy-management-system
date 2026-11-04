@@ -1,0 +1,52 @@
+name: user-service
+
+services:
+  user-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${DB_PORT}:5432"
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    networks: [user-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+  user-service:
+    image: user-service:local
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      user-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT}:${SERVER_PORT}"
+    volumes:
+      - ./logs:/app/logs
+    networks: [user-data, sd-proxy]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${SERVER_PORT}/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+volumes:
+  user-db-data:
+    external: true
+    name: ${USER_DB_VOLUME}
+
+networks:
+  user-data:
+    driver: bridge
+  sd-proxy:
+    external: true

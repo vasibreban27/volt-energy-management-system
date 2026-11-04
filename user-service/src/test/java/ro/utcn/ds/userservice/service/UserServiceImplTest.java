@@ -32,11 +32,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceImplTest {
@@ -112,8 +108,11 @@ class UserServiceImplTest {
     @ParameterizedTest(name = "{0} rejects a missing user")
     @ValueSource(strings = {"get", "update", "delete"})
     void missingUserRaisesNotFoundWithoutModifyingData(String operation) {
-        when(userRepository.findById(USER_ID))
-                .thenReturn(Optional.empty());
+        if (operation.equals("update")) {
+            when(userRepository.findByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
+        } else {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
+        }
 
         ThrowingCallable action = switch (operation) {
             case "get" -> () -> userService.getUser(USER_ID);
@@ -141,7 +140,7 @@ class UserServiceImplTest {
         User existing = user(USER_ID);
         UpdateUserRequest request = updateRequest("taken@example.com");
 
-        when(userRepository.findById(USER_ID))
+        when(userRepository.findByIdForUpdate(USER_ID))
                 .thenReturn(Optional.of(existing));
 
         when(userRepository.existsByEmailAndIdNot(request.email(), USER_ID))
@@ -182,7 +181,7 @@ class UserServiceImplTest {
 
         when(userMapper.toResponse(existing)).thenReturn(expected);
 
-        PageResponse<UserResponse> actual = userService.getUsers(pageable);
+        PageResponse<UserResponse> actual = userService.getUsers(null, pageable);
 
         assertThat(actual.content()).containsExactly(expected);
         assertThat(actual.page()).isEqualTo(1);
