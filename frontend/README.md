@@ -1,78 +1,141 @@
-# React + TypeScript + Vite
+# Frontend - Energy Management System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interfata web a aplicatiei, construita cu React si TypeScript. Permite autentificarea locala sau Google, editarea profilului, vizualizarea dispozitivelor proprii si administrarea utilizatorilor si dispozitivelor.
 
-Currently, two official plugins are available:
+In configuratia Docker, aplicatia este compilata cu Vite, servita de Nginx si accesata prin Traefik la [http://localhost:8000](http://localhost:8000).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Tehnologii
 
-## React Compiler
+React 19, TypeScript 6, Vite 8, React Router 7, Material UI, CSS si fontul Manrope. ESLint verifica stilul codului, iar Playwright testeaza fluxurile in browser pe desktop si mobil.
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## Functionalitati si roluri
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+| Functionalitate | CLIENT | ADMIN |
+| --- | --- | --- |
+| Login local, Google si logout | Da | Da |
+| Profil propriu: username, prenume, nume, email | Da | Da |
+| Lista, cautare, detalii si editare dispozitive proprii | Da | Da |
+| Lista si cautare in toate profilurile | Nu | Da |
+| Creare cont complet cu parola si rol | Nu | Da |
+| Editare si stergere profiluri | Nu | Da |
+| CRUD pentru toate dispozitivele | Nu | Da |
+| Asociere, reasociere si dezasociere dispozitive | Nu | Da |
 
-## Expanding the ESLint configuration
+Administratorul are separat pagina cu dispozitivele proprii si pagina cu toate dispozitivele. Selectorul de asociere afiseaza numele complet si emailul utilizatorilor, permite cautare si paginare si include utilizatori care detin deja alte dispozitive.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Listele folosesc cautare pe server: butonul de cautare sau Enter trimite filtrul catre API, reseteaza pagina la inceput si cauta in toate rezultatele. Sortarea si paginarea se aplica impreuna cu filtrul. ID-urile tehnice ale dispozitivelor sunt afisate in detalii, fara a incarca lista principala.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Organizarea codului
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+src/
+  api/                      # HTTP, CSRF, refresh si erori comune
+  components/
+    common/                 # Cautare, paginare, stari si actiuni comune
+    layout/                 # Header, sidebar si layout autentificat
+  features/
+    auth/                   # API auth, sesiune, validare, pagini si componente
+    users/                  # API, tipuri, formulare, selector si pagini de utilizatori
+    devices/                # API, tipuri, formulare, carduri, tabele si pagini
+  hooks/                    # Incarcare resurse si mutatii reutilizabile
+  pages/                    # Pagina principala
+  routes/                   # Rute publice, autentificate si administrative
+  styles/                   # Stiluri comune pentru administrare
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+In fiecare functionalitate, `pages` coordoneaza incarcarea datelor si actiunile, iar `components` contine elementele de interfata reutilizabile. Fisierele `*Api.ts`, `types.ts` si `validation.ts` separa comunicarea HTTP, contractele TypeScript si validarea formularelor.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+`useApiResource` gestioneaza incarcarea, reincarcarea si anularea cererilor. `useMutation` gestioneaza actiunile care modifica date. Erorile sunt prezentate in formular sau pagina, folosind informatiile primite de la backend.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Rute
 
+| Ruta | Continut | Acces |
+| --- | --- | --- |
+| `/login`, `/register` | Autentificare si inregistrare | Public |
+| `/auth/google/callback` | Finalizarea autentificarii Google | Callback |
+| `/` | Pagina principala | Autentificat |
+| `/profile` | Profilul propriu | ADMIN, CLIENT |
+| `/devices` | Dispozitivele proprii | ADMIN, CLIENT |
+| `/devices/:deviceId` | Detalii dispozitiv propriu | ADMIN, CLIENT |
+| `/devices/:deviceId/edit` | Editare dispozitiv propriu | ADMIN, CLIENT |
+| `/admin/users`, `/admin/users/new` | Lista si creare cont | ADMIN |
+| `/admin/users/:userId`, `/admin/users/:userId/edit` | Detalii si editare profil | ADMIN |
+| `/admin/devices`, `/admin/devices/new` | Lista completa si creare dispozitiv | ADMIN |
+| `/admin/devices/:deviceId`, `/admin/devices/:deviceId/edit` | Detalii, asociere si editare | ADMIN |
+
+Protectiile de ruta adapteaza interfata rolului curent. Autorizarea efectiva este verificata si de gateway si microservicii.
+
+## Comunicarea cu backend-ul
+
+- `/api/auth`: login, register, sesiune, refresh, logout si crearea conturilor din admin.
+- `/api/users`: profil propriu si administrarea profilurilor.
+- `/api/devices`: dispozitive proprii, administrare si asocieri.
+
+`httpClient.ts` trimite cookie-urile folosind `credentials: include`, gestioneaza timeout-ul si obtine token-ul CSRF pentru modificari. `authenticatedRequest.ts` poate face un refresh si o singura reincercare a cererii; refresh-urile simultane sunt reunite.
+
+Access token-ul si refresh token-ul sunt in cookie-uri HttpOnly, nu in localStorage. La pornire, frontend-ul restaureaza sesiunea prin API. Salvarea profilului reincarca datele sesiunii pentru a actualiza numele din interfata.
+
+Login-ul local foloseste username si parola aplicatiei. Un cont exclusiv Google continua sa foloseasca Google chiar daca username-ul este modificat; parola Gmail nu este o parola locala.
+
+## Pornire in Docker
+
+Configuratia completa si pregatirea `.env` sunt in [README-ul general](../README.md). Din `reverse-proxy`:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
+
+Imaginea foloseste Node 22 pentru build si Nginx pentru livrarea fisierelor din `dist`. Nginx gestioneaza rutele SPA, inclusiv accesul direct la pagini precum `/profile`. Endpoint-ul intern `/health` este folosit de Docker.
+
+Frontend-ul nu publica un port separat in Compose. Accesul se face prin gateway pe portul 8000. Schimbarea unei variabile Vite necesita recompilare, deoarece valorile sunt incluse la build.
+
+## Dezvoltare locala
+
+Necesita Node.js 22 si npm. Din folderul `frontend`:
+
+```powershell
+npm ci
+if (-not (Test-Path -LiteralPath .env.local)) {
+    Copy-Item -LiteralPath .env.example -Destination .env.local
+}
+npm run dev
+```
+
+Copiati exemplul doar daca `.env.local` nu exista. Vite porneste implicit pe [http://localhost:5173](http://localhost:5173), cu API-urile din Docker disponibile prin gateway.
+
+| Variabila | Utilizare |
+| --- | --- |
+| `API_PROXY_TARGET` | Tinta proxy Vite; exemplu `http://localhost:8000` |
+| `AUTH_PROXY_TARGET`, `USER_PROXY_TARGET`, `DEVICE_PROXY_TARGET` | Suprascrieri optionale pentru depanarea unui serviciu direct |
+| `VITE_API_BASE_URL` | Gol pentru API pe aceeasi origine, prin Vite sau Traefik |
+| `VITE_GOOGLE_AUTH_BASE_URL` | Originea publica folosita pentru redirect Google; local `http://localhost:8083` |
+
+Variabilele cu prefix `VITE_` sunt publice in aplicatia compilata. Nu se pun aici JWT_SECRET, parole de baza de date sau GOOGLE_CLIENT_SECRET. Configurarea Google se face in auth-service; Vite gestioneaza numai adresa de pornire a fluxului.
+
+Pentru testarea Google cu frontend-ul Vite, configurati `FRONTEND_BASE_URL=http://localhost:5173` in auth-service si reaplicati configuratia serviciului. Cu valoarea Docker `http://localhost:8000`, autentificarea revine la frontend-ul servit de gateway.
+
+## Verificare
+
+```powershell
+npm run lint
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Ca alternativa la descarcarea Chromium, pe Windows se poate folosi Edge instalat:
+
+```powershell
+$env:PLAYWRIGHT_CHANNEL = 'msedge'
+$env:PLAYWRIGHT_PREVIEW = 'true'
+npm run build
+npm run test:e2e
+```
+
+`PLAYWRIGHT_PREVIEW=true` ruleaza testele pe build-ul servit de Vite Preview, pe portul 5173. Implicit, Playwright porneste serverul de dezvoltare. Testele acopera scenarii desktop si mobil, folosind raspunsuri API simulate pentru auth, profil, client si admin.
+
+Integrarea cu backend-ul real se testeaza separat, prin [testele Docker](../reverse-proxy/README.md#testare) si [planul manual](../reverse-proxy/docs/PLAN-TESTARE.md).
+
+## Limite ale versiunii curente
+
+Nu exista pagina pentru schimbarea/recuperarea parolei sau legarea contului Google de o parola locala. Aplicatia gestioneaza dispozitive si consumul maxim configurat; nu afiseaza masuratori reale, grafice istorice sau monitorizare in timp real.
