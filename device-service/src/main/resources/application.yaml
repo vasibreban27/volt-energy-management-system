@@ -43,6 +43,13 @@ clients:
     base-url: ${USER_SERVICE_URL}
 
 app:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER}
+  cookies:
+    secure: ${COOKIE_SECURE}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
   environment: ${SPRING_PROFILES_ACTIVE}
   logging:
     file-name: device-service.log

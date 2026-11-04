@@ -74,6 +74,9 @@ public interface DeviceApi {
             @Parameter(description = "Optional user UUID used to filter assigned devices")
             @RequestParam(name = "userId", required = false) UUID userId,
 
+            @Parameter(description = "Case-insensitive search by name, description or address; maximum 100 characters")
+            @RequestParam(name = "search", required = false) String search,
+
             @ParameterObject
             @PageableDefault(size = 20, sort = {"name", "id"})
             Pageable pageable

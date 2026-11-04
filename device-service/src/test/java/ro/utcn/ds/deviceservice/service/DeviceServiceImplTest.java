@@ -1,6 +1,11 @@
 package ro.utcn.ds.deviceservice.service;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import ro.utcn.ds.deviceservice.security.DeviceAccess;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -65,11 +70,18 @@ class DeviceServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                USER_ID.toString(), null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
         // Exercise the real generated mapper, not a mocked mapping result.
         DeviceMapper mapper = Mappers.getMapper(DeviceMapper.class);
         deviceService = new DeviceServiceImpl(
-                deviceRepository, mapper, userServiceClient
+                deviceRepository, mapper, userServiceClient, new DeviceAccess()
         );
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -131,7 +143,7 @@ class DeviceServiceImplTest {
                 .willReturn(new PageImpl<>(List.of(device(null)), pageable, 1));
 
         PageResponse<DeviceResponse> response =
-                deviceService.getDevices(null, pageable);
+                deviceService.getDevices(null, null, pageable);
 
         assertThat(response.content()).hasSize(1);
         assertThat(response.content().getFirst().id()).isEqualTo(DEVICE_ID);
@@ -151,7 +163,7 @@ class DeviceServiceImplTest {
                 .willReturn(new PageImpl<>(List.of(device(USER_ID)), pageable, 1));
 
         PageResponse<DeviceResponse> response =
-                deviceService.getDevices(USER_ID, pageable);
+                deviceService.getDevices(USER_ID, null, pageable);
 
         assertThat(response.content()).hasSize(1);
         assertThat(response.content().getFirst().userId()).isEqualTo(USER_ID);
@@ -166,7 +178,7 @@ class DeviceServiceImplTest {
                 .willReturn(Page.empty(pageable));
 
         PageResponse<DeviceResponse> response =
-                deviceService.getDevices(USER_ID, pageable);
+                deviceService.getDevices(USER_ID, null, pageable);
 
         assertThat(response.content()).isEmpty();
         assertThat(response.totalElements()).isZero();
@@ -179,7 +191,7 @@ class DeviceServiceImplTest {
         UpdateDeviceRequest request = new UpdateDeviceRequest(
                 "Updated meter", null, null, new BigDecimal("25.750")
         );
-        given(deviceRepository.findById(DEVICE_ID))
+        given(deviceRepository.findByIdForUpdate(DEVICE_ID))
                 .willReturn(Optional.of(existingDevice));
         given(deviceRepository.saveAndFlush(existingDevice))
                 .willReturn(existingDevice);
@@ -199,7 +211,7 @@ class DeviceServiceImplTest {
     @Test
     void deleteDeviceRemovesExistingDevice() {
         Device existingDevice = device(USER_ID);
-        given(deviceRepository.findById(DEVICE_ID))
+        given(deviceRepository.findByIdForUpdate(DEVICE_ID))
                 .willReturn(Optional.of(existingDevice));
 
         deviceService.deleteDevice(DEVICE_ID);
@@ -211,7 +223,7 @@ class DeviceServiceImplTest {
     @ParameterizedTest
     @ValueSource(strings = {"update", "delete", "assign", "unassign"})
     void writeOperationsRejectMissingDeviceWithoutCallingUserService(String operation) {
-        given(deviceRepository.findById(DEVICE_ID)).willReturn(Optional.empty());
+        given(deviceRepository.findByIdForUpdate(DEVICE_ID)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> {
             switch (operation) {
@@ -243,7 +255,7 @@ class DeviceServiceImplTest {
         Device existingDevice = device(
                 previousUserId == null ? null : UUID.fromString(previousUserId)
         );
-        given(deviceRepository.findById(DEVICE_ID))
+        given(deviceRepository.findByIdForUpdate(DEVICE_ID))
                 .willReturn(Optional.of(existingDevice));
         given(deviceRepository.saveAndFlush(existingDevice))
                 .willReturn(existingDevice);
@@ -264,7 +276,7 @@ class DeviceServiceImplTest {
         String message = status == HttpStatus.NOT_FOUND
                 ? ErrorMessages.USER_NOT_FOUND
                 : ErrorMessages.USER_SERVICE_UNAVAILABLE;
-        given(deviceRepository.findById(DEVICE_ID))
+        given(deviceRepository.findByIdForUpdate(DEVICE_ID))
                 .willReturn(Optional.of(existingDevice));
         doThrow(new BusinessException(message, status))
                 .when(userServiceClient).validateUserExists(USER_ID);
@@ -283,7 +295,7 @@ class DeviceServiceImplTest {
     @Test
     void unassignDeviceClearsAssignmentWithoutCallingUserService() {
         Device existingDevice = device(USER_ID);
-        given(deviceRepository.findById(DEVICE_ID))
+        given(deviceRepository.findByIdForUpdate(DEVICE_ID))
                 .willReturn(Optional.of(existingDevice));
         given(deviceRepository.saveAndFlush(existingDevice))
                 .willReturn(existingDevice);
@@ -297,7 +309,7 @@ class DeviceServiceImplTest {
 
     @Test
     void unassignDeviceAlreadyUnassignedDoesNotWriteAgain() {
-        given(deviceRepository.findById(DEVICE_ID))
+        given(deviceRepository.findByIdForUpdate(DEVICE_ID))
                 .willReturn(Optional.of(device(null)));
 
         DeviceResponse response = deviceService.unassignDevice(DEVICE_ID);

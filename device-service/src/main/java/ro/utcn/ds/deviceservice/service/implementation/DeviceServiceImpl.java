@@ -17,6 +17,8 @@ import ro.utcn.ds.deviceservice.exception.BusinessException;
 import ro.utcn.ds.deviceservice.exception.ErrorMessages;
 import ro.utcn.ds.deviceservice.mapper.DeviceMapper;
 import ro.utcn.ds.deviceservice.repository.DeviceRepository;
+import ro.utcn.ds.deviceservice.repository.DeviceSpecifications;
+import ro.utcn.ds.deviceservice.security.DeviceAccess;
 import ro.utcn.ds.deviceservice.service.DeviceService;
 
 import java.util.UUID;
@@ -29,6 +31,7 @@ public class DeviceServiceImpl implements DeviceService {
     private final DeviceRepository deviceRepository;
     private final DeviceMapper deviceMapper;
     private final UserServiceClient userServiceClient;
+    private final DeviceAccess deviceAccess;
 
     @Override
     @Transactional
@@ -41,17 +44,26 @@ public class DeviceServiceImpl implements DeviceService {
 
     @Override
     public DeviceResponse getDevice(UUID id) {
-        return deviceMapper.toResponse(findDevice(id));
+        Device device = findDevice(id);
+        deviceAccess.requireOwner(device);
+        return deviceMapper.toResponse(device);
     }
 
     @Override
     public PageResponse<DeviceResponse> getDevices(
             UUID userId,
+            String search,
             Pageable pageable
     ) {
-        Page<Device> devices = userId == null
-                ? deviceRepository.findAll(pageable)
-                : deviceRepository.findAllByUserId(userId, pageable);
+        userId = deviceAccess.visibleUserId(userId);
+        Page<Device> devices;
+        if (search != null && !search.isBlank()) {
+            devices = deviceRepository.findAll(DeviceSpecifications.matching(userId, search), pageable);
+        } else {
+            devices = userId == null
+                    ? deviceRepository.findAll(pageable)
+                    : deviceRepository.findAllByUserId(userId, pageable);
+        }
 
         Page<DeviceResponse> responsePage =
                 devices.map(deviceMapper::toResponse);
@@ -71,7 +83,8 @@ public class DeviceServiceImpl implements DeviceService {
             UUID id,
             UpdateDeviceRequest request
     ) {
-        Device device = findDevice(id);
+        Device device = findDeviceForUpdate(id);
+        deviceAccess.requireOwner(device);
         deviceMapper.updateEntity(request, device);
 
         Device savedDevice = deviceRepository.saveAndFlush(device);
@@ -82,7 +95,7 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     @Transactional
     public void deleteDevice(UUID id) {
-        Device device = findDevice(id);
+        Device device = findDeviceForUpdate(id);
         deviceRepository.delete(device);
     }
 
@@ -92,7 +105,7 @@ public class DeviceServiceImpl implements DeviceService {
             UUID id,
             AssignDeviceRequest request
     ) {
-        Device device = findDevice(id);
+        Device device = findDeviceForUpdate(id);
 
         userServiceClient.validateUserExists(request.userId());
 
@@ -105,7 +118,7 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     @Transactional
     public DeviceResponse unassignDevice(UUID id) {
-        Device device = findDevice(id);
+        Device device = findDeviceForUpdate(id);
 
         if (device.getUserId() == null) {
             return deviceMapper.toResponse(device);
@@ -115,6 +128,11 @@ public class DeviceServiceImpl implements DeviceService {
         Device savedDevice = deviceRepository.saveAndFlush(device);
 
         return deviceMapper.toResponse(savedDevice);
+    }
+
+    private Device findDeviceForUpdate(UUID id) {
+        return deviceRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ErrorMessages.DEVICE_NOT_FOUND, HttpStatus.NOT_FOUND));
     }
 
     private Device findDevice(UUID id) {

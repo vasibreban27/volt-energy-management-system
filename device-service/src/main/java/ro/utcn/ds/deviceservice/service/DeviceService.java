@@ -36,7 +36,7 @@ public interface DeviceService {
      * @param pageable the pagination and sorting configuration
      * @return a page of matching devices
      */
-    PageResponse<DeviceResponse> getDevices(UUID userId, Pageable pageable);
+    PageResponse<DeviceResponse> getDevices(UUID userId, String search, Pageable pageable);
 
     /**
      * Updates device details while preserving its user assignment.

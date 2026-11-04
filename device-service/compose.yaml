@@ -3,77 +3,50 @@ name: device-service
 services:
   device-db:
     image: postgres:17
-    container_name: device-db
     restart: unless-stopped
-
     environment:
-      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in .env}
-      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "127.0.0.1:${DB_HOST_PORT:-5435}:5432"
-
+      - "127.0.0.1:${DB_HOST_PORT}:5432"
     volumes:
       - device-db-data:/var/lib/postgresql/data
-
+    networks: [device-data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
 
   device-service:
     image: device-service:local
-
-    build:
-      context: .
-      dockerfile: Dockerfile
-
-    container_name: device-service
+    build: .
     restart: unless-stopped
-
-    env_file:
-      - .env
-
-    environment:
-      SERVER_PORT: "8082"
-      DB_URL: "jdbc:postgresql://device-db:5432/${DB_NAME:?Set DB_NAME in .env}"
-      APP_LOGGING_FILEPATH: /app/logs
-      APP_LOGGING_ARCHIVEPATH: /app/logs/archive
-
-    ports:
-      - "127.0.0.1:${APP_HOST_PORT:-8082}:8082"
-
-    volumes:
-      - ./logs:/app/logs
-
+    env_file: .env
     depends_on:
       device-db:
         condition: service_healthy
-
-    networks:
-      - default
-      - sd-proxy
-
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=sd-proxy"
-
-      # Router
-      - "traefik.http.routers.device-service.rule=Host(`devices.localhost`)"
-      - "traefik.http.routers.device-service.entrypoints=web"
-      - "traefik.http.routers.device-service.service=device-service"
-
-      # Internal Spring Boot port
-      - "traefik.http.services.device-service.loadbalancer.server.port=8082"
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT}:${SERVER_PORT}"
+    volumes:
+      - ./logs:/app/logs
+    networks: [device-data, sd-proxy]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${SERVER_PORT}/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
 
 volumes:
   device-db-data:
     external: true
-    name: device-db-data
+    name: ${DEVICE_DB_VOLUME}
 
 networks:
+  device-data:
+    driver: bridge
   sd-proxy:
     external: true

@@ -1,6 +1,11 @@
 package ro.utcn.ds.deviceservice.controller;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import ro.utcn.ds.deviceservice.config.SecurityConfig;
+import ro.utcn.ds.deviceservice.config.JwtConfig;
+import ro.utcn.ds.deviceservice.security.SecuritySupport;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -63,7 +68,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         }
 )
 @ActiveProfiles("test")
-@Import({GlobalExceptionHandler.class, DeviceControllerTest.PaginationConfiguration.class})
+@Import({GlobalExceptionHandler.class, DeviceControllerTest.PaginationConfiguration.class, SecurityConfig.class, JwtConfig.class, SecuritySupport.class})
+@WithMockUser(roles = "ADMIN")
 class DeviceControllerTest {
 
     private static final UUID DEVICE_ID =
@@ -91,7 +97,7 @@ class DeviceControllerTest {
         given(deviceService.createDevice(any(CreateDeviceRequest.class)))
                 .willReturn(response(null));
 
-        mockMvc.perform(post(BASE_PATH)
+        mockMvc.perform(post(BASE_PATH).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY))
                 .andExpect(status().isCreated())
@@ -115,7 +121,7 @@ class DeviceControllerTest {
             String body,
             String field
     ) throws Exception {
-        mockMvc.perform(post(BASE_PATH)
+        mockMvc.perform(post(BASE_PATH).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest())
@@ -127,7 +133,7 @@ class DeviceControllerTest {
 
     @Test
     void createDeviceRejectsMalformedJson() throws Exception {
-        mockMvc.perform(post(BASE_PATH)
+        mockMvc.perform(post(BASE_PATH).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{"))
                 .andExpect(status().isBadRequest())
@@ -138,7 +144,7 @@ class DeviceControllerTest {
 
     @Test
     void createDeviceRejectsUnsupportedContentType() throws Exception {
-        mockMvc.perform(post(BASE_PATH)
+        mockMvc.perform(post(BASE_PATH).with(csrf())
                         .contentType(MediaType.TEXT_PLAIN)
                         .content(VALID_BODY))
                 .andExpect(status().isUnsupportedMediaType())
@@ -181,7 +187,7 @@ class DeviceControllerTest {
 
     @Test
     void getDevicesWithoutUserIdUsesDefaultPagination() throws Exception {
-        given(deviceService.getDevices(isNull(), any(Pageable.class)))
+        given(deviceService.getDevices(isNull(), isNull(), any(Pageable.class)))
                 .willReturn(new PageResponse<>(List.of(response(null)), 0, 20, 1, 1));
 
         mockMvc.perform(get(BASE_PATH))
@@ -192,7 +198,7 @@ class DeviceControllerTest {
                 .andExpect(jsonPath("$.totalElements").value(1));
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(deviceService).getDevices(isNull(), captor.capture());
+        verify(deviceService).getDevices(isNull(), isNull(), captor.capture());
         assertThat(captor.getValue().getPageNumber()).isZero();
         assertThat(captor.getValue().getPageSize()).isEqualTo(20);
         assertThat(captor.getValue().getSort().getOrderFor("name"))
@@ -201,7 +207,7 @@ class DeviceControllerTest {
 
     @Test
     void getDevicesBindsUserFilterPageAndSort() throws Exception {
-        given(deviceService.getDevices(eq(USER_ID), any(Pageable.class)))
+        given(deviceService.getDevices(eq(USER_ID), isNull(), any(Pageable.class)))
                 .willReturn(new PageResponse<>(List.of(response(USER_ID)), 1, 2, 3, 2));
 
         mockMvc.perform(get(BASE_PATH)
@@ -214,7 +220,7 @@ class DeviceControllerTest {
                 .andExpect(jsonPath("$.content[0].userId").value(USER_ID.toString()));
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(deviceService).getDevices(eq(USER_ID), captor.capture());
+        verify(deviceService).getDevices(eq(USER_ID), isNull(), captor.capture());
         assertThat(captor.getValue().getPageNumber()).isEqualTo(1);
         assertThat(captor.getValue().getPageSize()).isEqualTo(2);
         assertThat(captor.getValue().getSort().getOrderFor("maxConsumption"))
@@ -234,7 +240,7 @@ class DeviceControllerTest {
         given(deviceService.updateDevice(eq(DEVICE_ID), any(UpdateDeviceRequest.class)))
                 .willReturn(response(USER_ID));
 
-        mockMvc.perform(put(BASE_PATH + "/{id}", DEVICE_ID)
+        mockMvc.perform(put(BASE_PATH + "/{id}", DEVICE_ID).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY))
                 .andExpect(status().isOk())
@@ -247,7 +253,7 @@ class DeviceControllerTest {
 
     @Test
     void updateDeviceRejectsNonPositiveConsumption() throws Exception {
-        mockMvc.perform(put(BASE_PATH + "/{id}", DEVICE_ID)
+        mockMvc.perform(put(BASE_PATH + "/{id}", DEVICE_ID).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Meter\",\"maxConsumption\":0}"))
                 .andExpect(status().isBadRequest())
@@ -258,7 +264,7 @@ class DeviceControllerTest {
 
     @Test
     void deleteDeviceReturns204WithEmptyBody() throws Exception {
-        mockMvc.perform(delete(BASE_PATH + "/{id}", DEVICE_ID))
+        mockMvc.perform(delete(BASE_PATH + "/{id}", DEVICE_ID).with(csrf()))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
@@ -271,7 +277,7 @@ class DeviceControllerTest {
         given(deviceService.assignDevice(DEVICE_ID, request))
                 .willReturn(response(USER_ID));
 
-        mockMvc.perform(put(BASE_PATH + "/{id}/user", DEVICE_ID)
+        mockMvc.perform(put(BASE_PATH + "/{id}/user", DEVICE_ID).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":\"" + USER_ID + "\"}"))
                 .andExpect(status().isOk())
@@ -282,7 +288,7 @@ class DeviceControllerTest {
 
     @Test
     void assignDeviceRejectsMissingUserIdWithoutRemovingAssignment() throws Exception {
-        mockMvc.perform(put(BASE_PATH + "/{id}/user", DEVICE_ID)
+        mockMvc.perform(put(BASE_PATH + "/{id}/user", DEVICE_ID).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
@@ -300,7 +306,7 @@ class DeviceControllerTest {
         given(deviceService.assignDevice(eq(DEVICE_ID), any(AssignDeviceRequest.class)))
                 .willThrow(new BusinessException(message, errorStatus));
 
-        mockMvc.perform(put(BASE_PATH + "/{id}/user", DEVICE_ID)
+        mockMvc.perform(put(BASE_PATH + "/{id}/user", DEVICE_ID).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":\"" + USER_ID + "\"}"))
                 .andExpect(status().is(errorStatus.value()))
@@ -311,7 +317,7 @@ class DeviceControllerTest {
     void unassignDeviceReturnsDeviceWithoutUser() throws Exception {
         given(deviceService.unassignDevice(DEVICE_ID)).willReturn(response(null));
 
-        mockMvc.perform(delete(BASE_PATH + "/{id}/user", DEVICE_ID))
+        mockMvc.perform(delete(BASE_PATH + "/{id}/user", DEVICE_ID).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(DEVICE_ID.toString()))
                 .andExpect(jsonPath("$.userId").value(nullValue()));
