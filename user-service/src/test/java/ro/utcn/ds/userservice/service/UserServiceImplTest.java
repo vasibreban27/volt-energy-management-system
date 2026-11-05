@@ -106,7 +106,7 @@ class UserServiceImplTest {
     }
 
     @ParameterizedTest(name = "{0} rejects a missing user")
-    @ValueSource(strings = {"get", "update", "delete"})
+    @ValueSource(strings = {"get", "update"})
     void missingUserRaisesNotFoundWithoutModifyingData(String operation) {
         if (operation.equals("update")) {
             when(userRepository.findByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
@@ -132,6 +132,13 @@ class UserServiceImplTest {
 
         verifyNoInteractions(userMapper);
         verify(userRepository, never()).saveAndFlush(any(User.class));
+        verify(userRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void deletingMissingProfileIsIdempotent() {
+        when(userRepository.findByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
+        userService.deleteUser(USER_ID);
         verify(userRepository, never()).delete(any(User.class));
     }
 

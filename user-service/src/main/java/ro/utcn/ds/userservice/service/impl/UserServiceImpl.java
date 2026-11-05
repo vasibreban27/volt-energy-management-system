@@ -136,9 +136,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void deleteUser(UUID id) {
-        User user = findUserOrThrow(id);
-
-        userRepository.delete(user);
+        userRepository.findByIdForUpdate(id).ifPresent(userRepository::delete);
         userRepository.flush();
 
         log.info("Deleted user with id={}", id);

@@ -149,13 +149,12 @@ public interface UserApi {
     );
 
     @Operation(
-            summary = "Delete a user",
-            description = "Deletes the user profile identified by the supplied UUID."
+            summary = "Delete a profile internally",
+            description = "SERVICE only. Idempotent cleanup used by auth-service. Administrators request complete deletion through /api/auth/admin/users/{id}."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "User deleted successfully"),
             @ApiResponse(responseCode = "400", description = "User ID is not a valid UUID"),
-            @ApiResponse(responseCode = "404", description = "The user to delete does not exist"),
             @ApiResponse(responseCode = "500", description = "Unexpected error while deleting the user")
     })
     @DeleteMapping("/{id}")

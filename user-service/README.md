@@ -2,7 +2,7 @@
 
 Microserviciul care administreaza profilurile utilizatorilor din Energy Management System. Pastreaza numele, username-ul, emailul si rolul, oferind operatii pentru administrator si pentru editarea profilului propriu.
 
-Credentialele sunt administrate separat de [auth-service](../auth-service/README.md), iar dispozitivele de [device-service](../device-service/README.md).
+Credentialele sunt administrate separat de [auth-service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_authservice), iar dispozitivele de [device-service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_deviceservice).
 
 ## Tehnologii si organizare
 
@@ -49,7 +49,7 @@ Prefix: `/api/users`. Pentru forma exacta a DTO-urilor consultati Swagger.
 | `PUT /api/users/me` | ADMIN, CLIENT | Editeaza cele patru campuri ale profilului propriu |
 | `GET /api/users/{id}` | ADMIN, SERVICE sau proprietarul profilului | Detalii profil |
 | `PUT /api/users/{id}` | ADMIN | Editeaza profilul, inclusiv rolul |
-| `DELETE /api/users/{id}` | ADMIN sau SERVICE | Sterge profilul; `204` |
+| `DELETE /api/users/{id}` | SERVICE | Cleanup intern idempotent; `204`, inclusiv daca profilul lipseste |
 | `GET /api/users/by-username?username=...` | SERVICE | Cautare exacta folosita intern la autentificare |
 | `GET /api/users/by-email?email=...` | SERVICE | Cautare exacta folosita intern pentru identitatea Google |
 
@@ -76,11 +76,11 @@ Serviciul valideaza JWT-ul, emitentul, expirarea si autoritatea necesara. Browse
 
 Auth-service apeleaza acest serviciu pentru inregistrare, login, citirea profilului si verificarea rolului actual la gateway. Device-service verifica aici existenta utilizatorului inaintea unei asocieri, transmitand token-ul administratorului.
 
-Stergerea unui profil nu sterge distribuit credentialele din auth-service sau asocierile din device-service. Login-ul si refresh-ul necesita un profil existent, iar gateway-ul verifica profilul curent. Un JWT deja emis poate ramane valid la verificarea directa in alte servicii pana la expirare. Bazele nu sunt legate prin chei straine intre servicii.
+Stergerea completa este coordonata de auth-service: blocheaza contul, dezasociaza dispozitivele, apoi apeleaza stergerea idempotenta a profilului si elimina credentialele. Endpoint-ul local de stergere accepta numai SERVICE; administratorul foloseste `DELETE /api/auth/admin/users/{id}`. Un profil deja absent produce tot `204`, pentru reluarea sigura a cleanup-ului. Bazele nu sunt legate prin chei straine intre servicii. Un JWT vechi poate ramane valid la verificarea directa pana la expirare; gateway-ul verifica si starea curenta a contului.
 
 ## Configurare si pornire
 
-Pornirea intregului sistem este descrisa in [README-ul general](../README.md). Din `reverse-proxy`:
+Pornirea intregului sistem este descrisa in [README-ul general](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_assignment1). Din `reverse-proxy`:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
@@ -112,6 +112,6 @@ Pentru rulare din IDE configurati explicit variabilele si folositi PostgreSQL pu
 - [Health](http://localhost:8081/actuator/health).
 - Teste: `./mvnw test` sau `.\mvnw.cmd test`, cu Java 21 si Docker pornit pentru Testcontainers.
 
-Testele verifica logica serviciului, integrarea cu PostgreSQL, validarea, cautarea/paginarea si autorizarea. Build-ul Docker omite testele, deci verificarea se executa separat. Pentru scenarii complete folositi [planul de testare](../reverse-proxy/docs/PLAN-TESTARE.md).
+Testele verifica logica serviciului, integrarea cu PostgreSQL, validarea, cautarea/paginarea si autorizarea. Build-ul Docker omite testele, deci verificarea se executa separat. Pentru scenarii complete folositi [planul de testare](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy/-/blob/main/docs/PLAN-TESTARE.md).
 
 Erori relevante: `400` pentru validare sau parametri invalizi, `401` pentru autentificare lipsa/invalida, `403` pentru acces interzis sau CSRF, `404` pentru profil inexistent si `409` pentru username/email duplicat.

@@ -61,7 +61,7 @@ public class UserController implements UserApi {
     }
 
     @Override
-    @PreAuthorize("hasAnyRole('ADMIN', 'SERVICE')")
+    @PreAuthorize("hasRole('SERVICE')")
     public ResponseEntity<Void> deleteUser(UUID id) {
         userService.deleteUser(id);
 

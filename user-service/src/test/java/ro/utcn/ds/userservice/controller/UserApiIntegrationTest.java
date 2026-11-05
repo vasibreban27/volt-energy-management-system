@@ -124,6 +124,9 @@ class UserApiIntegrationTest {
                 .andExpect(jsonPath("$.totalPages").value(2));
 
         mockMvc.perform(delete("/api/users/{id}", id).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/users/{id}", id).with(csrf())
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("auth-service").roles("SERVICE")))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
