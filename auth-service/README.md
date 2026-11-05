@@ -28,6 +28,7 @@ Migrarile SQL sunt in `src/main/resources/db/migration`, iar testele in `src/tes
 | Tabela | Date principale |
 | --- | --- |
 | `auth_accounts` | ID cont, `user_id` unic, `password_hash`, `google_subject`, `enabled`, timestamp-uri |
+| `account_deletions` | UUID profil, etapa, incercari, urmatoarea executie si finalizare |
 | `refresh_tokens` | Cont, hash token, familie de token-uri, expirare, revocare si creare |
 
 `user_id` identifica profilul din user-service. Nu exista cheie straina intre bazele microserviciilor. Un cont are cel putin o metoda de autentificare: parola locala sau identitate Google. Refresh token-urile apartin contului printr-o cheie straina locala.
@@ -79,6 +80,27 @@ Refresh-ul foloseste rotatie si detectia reutilizarii: prezentarea unui refresh 
 
 La ForwardAuth se verifica si starea actuala a contului, profilului si rolului. Gateway-ul poate respinge un cont dezactivat, un profil sters sau un rol modificat fara a se baza exclusiv pe rolul vechi din JWT.
 
+## Stergerea completa a unui cont
+
+Administratorul foloseste `DELETE /api/auth/admin/users/{userId}`. Endpoint-ul raspunde `202` dupa salvarea cererii si blocarea contului, fara a astepta disponibilitatea tuturor dependentelor. Daca operatia pentru acel UUID este deja finalizata, raspunde `200`. Un UUID deja absent este tratat idempotent.
+
+Auth-service salveaza progresul in `account_deletions` si revoca refresh token-urile in aceeasi tranzactie cu dezactivarea contului. Worker-ul parcurge etapele:
+
+1. `DEVICES`: cere device-service sa dezasocieze toate dispozitivele; dispozitivele sunt pastrate.
+2. `PROFILE`: sterge profilul prin endpoint-ul intern autorizat din user-service.
+3. `CREDENTIALS`: elimina contul local/Google si toate refresh token-urile asociate.
+4. `COMPLETED`: marcheaza finalizarea si pastreaza numai metadatele tehnice ale operatiei.
+
+La eroare se salveaza etapa curenta, numarul de incercari si urmatoarea executie. Reincercarile pornesc implicit dupa 10 secunde si cresc exponential pana la maximum 5 minute, fara abandon automat. Worker-ul verifica operatiile la 5 secunde, reia progresul dupa restart si poate rula in mai multe instante prin blocare PostgreSQL `SKIP LOCKED`.
+
+Apelurile interne folosesc token-uri SERVICE noi, nu sesiunea administratorului. Operatiile sunt idempotente: o cerere sau un pas poate fi repetat dupa pierderea unui raspuns. Nu exista o tranzactie atomica intre cele trei baze. Erorile de configurare/autorizare necesita corectare operationala; operatia ramane vizibila pentru reincercare.
+
+Device-service retine UUID-ul proprietarului sters in `device_owners` si serializeaza cleanup-ul cu asocierile noi. Astfel, o asociere concurenta nu poate lasa dispozitive legate de profilul sters. In auth-service, crearea credentialelor si cererea de stergere folosesc aceeasi blocare tranzactionala pentru UUID, inclusiv cand randul contului nu exista inca.
+
+Progresul este disponibil administratorului prin `GET /api/auth/admin/users/{userId}/deletion`, iar lista operatiilor active prin `GET /api/auth/admin/user-deletions`. Frontend-ul afiseaza stergerile in curs si actualizeaza lista automat. Stergerea propriului cont inchide sesiunea, iar worker-ul continua independent.
+
+Stergerea directa `DELETE /api/users/{id}` este rezervata autoritatii SERVICE si este refuzata administratorilor, inclusiv prin gateway. Endpoint-ul device-service `DELETE /internal/users/{userId}/devices` accepta numai SERVICE si nu este rutat public. Datele personale/credentialele sunt eliminate; raman UUID-uri si metadate de progres pentru siguranta reincercarilor.
+
 ## Autentificare Google
 
 Activarea necesita `SPRING_PROFILES_ACTIVE=dev,google`, `GOOGLE_CLIENT_ID` si `GOOGLE_CLIENT_SECRET` in `.env`.
@@ -94,7 +116,7 @@ Parola Google nu este transmisa aplicatiei si nu functioneaza in formularul loca
 
 ## Configurare si pornire
 
-Pornirea recomandata este cea a intregii aplicatii, descrisa in [README-ul general](../README.md). Din `reverse-proxy`:
+Pornirea recomandata este cea a intregii aplicatii, descrisa in [README-ul general](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_assignment1). Din `reverse-proxy`:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
@@ -109,7 +131,8 @@ La prima configurare, copiati `.env.example` in `.env` doar daca fisierul nu exi
 | `AUTH_DB_VOLUME` | Volum extern persistent; exemplu `sd-auth-db-data` |
 | `JWT_SECRET`, `JWT_ISSUER` | Aceleasi valori in toate cele trei servicii; secret Base64 de minimum 32 bytes |
 | `JWT_ACCESS_TOKEN_TTL`, `JWT_REFRESH_TOKEN_TTL` | Durata token-urilor |
-| `USER_SERVICE_BASE_URL` | Adresa interna user-service |
+| `USER_SERVICE_BASE_URL`, `DEVICE_SERVICE_BASE_URL` | Adrese interne pentru profil si cleanup dispozitive |
+| `ACCOUNT_DELETION_POLL_INTERVAL`, `ACCOUNT_DELETION_RETRY_DELAY`, `ACCOUNT_DELETION_MAX_RETRY_DELAY` | Interval worker si backoff; exemple 5s, 10s, 5m |
 | `COOKIE_SECURE`, `CORS_ALLOWED_ORIGINS` | Politica cookie-urilor si originile frontend acceptate |
 | `SPRING_PROFILES_ACTIVE`, `APP_ENVIRONMENT` | Profilul si mediul aplicatiei |
 | `FRONTEND_BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Redirect frontend si configurare Google optionala |
@@ -125,7 +148,7 @@ Compose-ul propriu porneste serviciul si baza sa, dar autentificarea necesita us
 - [OpenAPI](http://localhost:8083/v3/api-docs).
 - [Health](http://localhost:8083/actuator/health).
 - Teste backend: `./mvnw test` sau `.\mvnw.cmd test` pe Windows, cu Java 21 si Docker pentru Testcontainers.
-- Testare integrata: [instructiunile Docker](../reverse-proxy/README.md#testare).
+- Testare integrata: [instructiunile Docker](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy/-/blob/main/README.md#testare).
 
 Testele acopera logica de autentificare, integrarea HTTP, persistenta si securitatea. Build-ul imaginii Docker omite testele; acestea se ruleaza separat.
 

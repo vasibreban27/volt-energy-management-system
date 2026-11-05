@@ -8,6 +8,8 @@ server:
   port: 0
 
 app:
+  account-deletion:
+    worker-enabled: false
   environment: test
   jwt:
     secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
@@ -23,6 +25,8 @@ app:
     archive-path: ./target/test-logs/archive
 
 clients:
+  device-service:
+    base-url: http://127.0.0.1:1
   user-service:
     base-url: http://127.0.0.1:1
 

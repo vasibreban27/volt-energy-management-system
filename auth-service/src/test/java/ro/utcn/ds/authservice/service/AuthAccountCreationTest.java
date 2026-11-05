@@ -36,6 +36,7 @@ class AuthAccountCreationTest {
     @Mock private PasswordEncoder passwords;
     @Mock private AuthMapper mapper;
     @Mock private AuthHelper helper;
+    @Mock private AccountLifecycle lifecycle;
     @InjectMocks private AuthServiceImpl service;
 
     @ParameterizedTest

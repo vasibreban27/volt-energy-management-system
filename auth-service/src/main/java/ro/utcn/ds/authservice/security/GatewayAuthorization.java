@@ -47,11 +47,14 @@ public class GatewayAuthorization {
         if (path.equals("/api/auth/me")) return method.equals("GET");
         if (path.equals("/api/auth/logout-all")) return method.equals("POST");
         if (path.equals("/api/auth/admin/users")) return admin && method.equals("POST");
+        if (path.equals("/api/auth/admin/user-deletions")) return admin && method.equals("GET");
+        if (path.matches("/api/auth/admin/users/" + ID)) return admin && method.equals("DELETE");
+        if (path.matches("/api/auth/admin/users/" + ID + "/deletion")) return admin && method.equals("GET");
         if (path.equals("/api/users/me")) return Set.of("GET", "PUT").contains(method);
         if (path.equals("/api/users")) return admin && Set.of("GET", "POST").contains(method);
         if (path.matches("/api/users/" + ID)) {
             if (method.equals("GET")) return admin || path.endsWith("/" + user.id());
-            return admin && Set.of("PUT", "DELETE").contains(method);
+            return admin && method.equals("PUT");
         }
         if (path.equals("/api/devices")) return method.equals("GET") || (admin && method.equals("POST"));
         if (path.matches("/api/devices/" + ID)) {

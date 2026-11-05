@@ -19,6 +19,7 @@ import ro.utcn.ds.authservice.mapper.AuthMapper;
 import ro.utcn.ds.authservice.repository.AuthAccountRepository;
 import ro.utcn.ds.authservice.service.AuthService;
 import ro.utcn.ds.authservice.service.GoogleAuthService;
+import ro.utcn.ds.authservice.service.AccountLifecycle;
 
 import java.util.UUID;
 
@@ -33,6 +34,7 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
     private final AuthHelper authHelper;
     private final AuthMapper authMapper;
     private final Validator validator;
+    private final AccountLifecycle lifecycle;
 
     @Override
     @Transactional
@@ -67,6 +69,7 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
         }
         UserProfileResponse profile = userServiceClient.createUser(request);
         try {
+            lifecycle.requireCreatable(profile.id());
             accountRepository.saveAndFlush(authMapper.toGoogleAuthAccount(profile.id(), idToken.getSubject()));
             return authService.issueTokens(profile);
         } catch (RuntimeException exception) {

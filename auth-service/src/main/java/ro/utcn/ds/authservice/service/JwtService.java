@@ -14,7 +14,7 @@ public interface JwtService {
     String createAccessToken(UserProfileResponse profile);
 
     /**
-     * Creates a short-lived token used only for calls to user-service.
+     * Creates a short-lived token for internal profile and device cleanup calls.
      * @return a signed token with the internal SERVICE authority
      */
     String createServiceToken();

@@ -48,6 +48,12 @@ class GatewayAuthorizationTest {
             "ADMIN,POST,/api/devices,true",
             "ADMIN,DELETE,/api/devices/10000000-0000-4000-8000-000000000001,true",
             "ADMIN,PUT,/api/devices/10000000-0000-4000-8000-000000000001/user,true",
+            "ADMIN,DELETE,/api/users/10000000-0000-4000-8000-000000000001,false",
+            "ADMIN,DELETE,/api/auth/admin/users/10000000-0000-4000-8000-000000000001,true",
+            "CLIENT,DELETE,/api/auth/admin/users/10000000-0000-4000-8000-000000000001,false",
+            "ADMIN,GET,/api/auth/admin/user-deletions,true",
+            "CLIENT,GET,/api/auth/admin/user-deletions,false",
+            "ADMIN,GET,/api/auth/admin/users/10000000-0000-4000-8000-000000000001/deletion,true",
             "ADMIN,GET,/api/users/by-email?email=x,false", "ADMIN,GET,/api/auth/authorize,false",
             "ADMIN,PATCH,/api/users,false", "ADMIN,GET,/api/unknown,false"
     })

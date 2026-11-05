@@ -21,6 +21,7 @@ import ro.utcn.ds.authservice.mapper.AuthMapper;
 import ro.utcn.ds.authservice.repository.AuthAccountRepository;
 import ro.utcn.ds.authservice.repository.RefreshTokenRepository;
 import ro.utcn.ds.authservice.service.AuthService;
+import ro.utcn.ds.authservice.service.AccountLifecycle;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -38,6 +39,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthMapper authMapper;
     private final AuthHelper authHelper;
+    private final AccountLifecycle lifecycle;
 
     @Override
     @Transactional
@@ -58,6 +60,7 @@ public class AuthServiceImpl implements AuthService {
         String passwordHash = passwordEncoder.encode(password);
         UserProfileResponse profile = createProfile.get();
         try {
+            lifecycle.requireCreatable(profile.id());
             accountRepository.saveAndFlush(authMapper.toLocalAuthAccount(profile.id(), passwordHash));
         } catch (RuntimeException exception) {
             try {

@@ -91,10 +91,14 @@ public class UserServiceClient {
         }
     }
 
-    /** Removes a newly created profile if local credential persistence fails. */
+    /** Also safe to repeat after a lost response during account cleanup. */
     public void deleteUser(UUID userId) {
-        execute(() -> restClient.delete().uri("/api/users/{id}", userId)
-                .retrieve().toBodilessEntity());
+        try {
+            execute(() -> restClient.delete().uri("/api/users/{id}", userId)
+                    .retrieve().toBodilessEntity());
+        } catch (BusinessException exception) {
+            if (exception.getStatus() != HttpStatus.NOT_FOUND) throw exception;
+        }
     }
 
     private <T> T execute(Supplier<T> operation) {
