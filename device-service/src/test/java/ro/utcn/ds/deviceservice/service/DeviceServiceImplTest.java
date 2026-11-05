@@ -66,6 +66,8 @@ class DeviceServiceImplTest {
     @Mock
     private UserServiceClient userServiceClient;
 
+    @Mock private DeviceOwnershipService ownership;
+
     private DeviceServiceImpl deviceService;
 
     @BeforeEach
@@ -75,7 +77,7 @@ class DeviceServiceImplTest {
         // Exercise the real generated mapper, not a mocked mapping result.
         DeviceMapper mapper = Mappers.getMapper(DeviceMapper.class);
         deviceService = new DeviceServiceImpl(
-                deviceRepository, mapper, userServiceClient, new DeviceAccess()
+                deviceRepository, mapper, userServiceClient, new DeviceAccess(), ownership
         );
     }
 

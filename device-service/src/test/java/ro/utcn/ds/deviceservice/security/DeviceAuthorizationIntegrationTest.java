@@ -21,6 +21,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import ro.utcn.ds.deviceservice.client.UserServiceClient;
 import ro.utcn.ds.deviceservice.domain.Device;
 import ro.utcn.ds.deviceservice.repository.DeviceRepository;
+import ro.utcn.ds.deviceservice.repository.DeviceOwnerRepository;
+import ro.utcn.ds.deviceservice.service.DeviceOwnershipService;
+import ro.utcn.ds.deviceservice.service.DeviceService;
+import ro.utcn.ds.deviceservice.dto.request.AssignDeviceRequest;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import ro.utcn.ds.deviceservice.support.PostgresTestConfiguration;
 
 import java.math.BigDecimal;
@@ -50,6 +57,9 @@ class DeviceAuthorizationIntegrationTest {
             """;
     @Autowired private MockMvc mvc;
     @Autowired private DeviceRepository repository;
+    @Autowired private DeviceOwnerRepository owners;
+    @Autowired private DeviceOwnershipService ownership;
+    @Autowired private DeviceService service;
     @MockitoBean private UserServiceClient userServiceClient;
     private Device owned;
     private Device foreign;
@@ -58,6 +68,7 @@ class DeviceAuthorizationIntegrationTest {
     @BeforeEach
     void prepare() {
         repository.deleteAllInBatch();
+        owners.deleteAllInBatch();
         owned = device(CLIENT);
         foreign = device(OTHER);
         unassigned = device(null);
@@ -200,6 +211,60 @@ class DeviceAuthorizationIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get("/api/devices").param("search", "x".repeat(101)).header("Authorization", bearer("ADMIN")))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void internalCleanupRequiresServiceTokenAndPreservesDevices() throws Exception {
+        mvc.perform(delete("/internal/users/{id}/devices", CLIENT).with(csrf()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/internal/users/{id}/devices", CLIENT).header("Authorization", bearer("ADMIN")))
+                .andExpect(status().isForbidden());
+        String internal = serviceBearer();
+        mvc.perform(get("/api/devices").header("Authorization", internal)).andExpect(status().isForbidden());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(delete("/internal/users/{id}/devices", CLIENT).header("Authorization", internal))
+                    .andExpect(status().isNoContent());
+        }
+        assertThat(repository.count()).isEqualTo(3);
+        assertThat(repository.findById(owned.getId()).orElseThrow().getUserId()).isNull();
+        assertThat(repository.findById(foreign.getId()).orElseThrow().getUserId()).isEqualTo(OTHER);
+        mvc.perform(put("/api/devices/{id}/user", unassigned.getId()).header("Authorization", bearer("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":\"" + CLIENT + "\"}"))
+                .andExpect(status().isConflict());
+        verifyNoInteractions(userServiceClient);
+    }
+
+    @Test
+    void cleanupWaitsForInFlightAssignmentAndPreventsLaterAssignments() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            entered.countDown();
+            if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Assignment timed out");
+            return null;
+        }).when(userServiceClient).validateUserExists(CLIENT);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var assignment = executor.submit(() -> service.assignDevice(unassigned.getId(), new AssignDeviceRequest(CLIENT)));
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+            var cleanup = executor.submit(() -> ownership.releaseDeletedUser(CLIENT));
+            release.countDown();
+            assignment.get(10, TimeUnit.SECONDS);
+            cleanup.get(10, TimeUnit.SECONDS);
+            assertThat(repository.findAll().stream().noneMatch(device -> CLIENT.equals(device.getUserId()))).isTrue();
+            assertThat(owners.findById(CLIENT).orElseThrow().isDeleted()).isTrue();
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    private String serviceBearer() throws Exception {
+        SignedJWT signed = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
+                .issuer("auth-service").subject("auth-service").claim("role", "SERVICE").claim("token_type", "service")
+                .issueTime(Date.from(Instant.now())).expirationTime(Date.from(Instant.now().plusSeconds(60))).build());
+        signed.sign(new MACSigner(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")));
+        return "Bearer " + signed.serialize();
     }
 
     private Device device(UUID owner) {

@@ -20,6 +20,7 @@ import ro.utcn.ds.deviceservice.repository.DeviceRepository;
 import ro.utcn.ds.deviceservice.repository.DeviceSpecifications;
 import ro.utcn.ds.deviceservice.security.DeviceAccess;
 import ro.utcn.ds.deviceservice.service.DeviceService;
+import ro.utcn.ds.deviceservice.service.DeviceOwnershipService;
 
 import java.util.UUID;
 
@@ -32,6 +33,7 @@ public class DeviceServiceImpl implements DeviceService {
     private final DeviceMapper deviceMapper;
     private final UserServiceClient userServiceClient;
     private final DeviceAccess deviceAccess;
+    private final DeviceOwnershipService ownership;
 
     @Override
     @Transactional
@@ -105,8 +107,8 @@ public class DeviceServiceImpl implements DeviceService {
             UUID id,
             AssignDeviceRequest request
     ) {
+        ownership.requireAssignable(request.userId());
         Device device = findDeviceForUpdate(id);
-
         userServiceClient.validateUserExists(request.userId());
 
         device.setUserId(request.userId());

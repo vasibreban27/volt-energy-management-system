@@ -81,7 +81,9 @@ Serviciul valideaza semnatura JWT, emitentul, expirarea, tipul token-ului si rol
 
 La asociere, `UserServiceClient` transmite token-ul administratorului catre user-service pentru a valida profilul. Un profil inexistent nu poate primi un dispozitiv. Indisponibilitatea user-service impiedica verificarea si este raportata ca eroare de dependenta.
 
-Actualizarile si modificarile asocierii folosesc blocarea inregistrarii pentru a serializa operatiile concurente. Stergerea unui profil din user-service nu elimina automat asocierea din aceasta baza; nu exista tranzactii distribuite sau sincronizare prin mesaje.
+Actualizarile si modificarile asocierii folosesc blocarea inregistrarii pentru a serializa operatiile concurente. Stergerea unui cont este coordonata de auth-service prin `DELETE /internal/users/{userId}/devices`, accesibil numai cu un JWT SERVICE emis pentru auth-service. Endpoint-ul dezasociaza toate dispozitivele in aceeasi tranzactie si raspunde `204`, inclusiv la repetare.
+
+Tabela `device_owners` pastreaza UUID-ul si marcajul `deleted`. Cleanup-ul si asocierile folosesc aceeasi blocare pe proprietar: operatiile deja incepute sunt serializate, iar asocierile ulterioare sunt refuzate cu `409`. Dispozitivele si datele lor sunt pastrate. Nu exista tranzactie distribuita intre baze; auth-service reincearca pasii nereusiti.
 
 ## Configurare si pornire
 
@@ -91,7 +93,7 @@ Pornirea recomandata este cea a intregii aplicatii, din `reverse-proxy`:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
 
-Pasii initiali sunt in [README-ul general](../README.md). `.env` se creeaza din `.env.example` numai daca nu exista deja.
+Pasii initiali sunt in [README-ul general](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_assignment1). `.env` se creeaza din `.env.example` numai daca nu exista deja.
 
 | Variabile | Utilizare |
 | --- | --- |
@@ -115,7 +117,7 @@ Pentru IDE, configurati explicit variabilele, `DB_URL` cu `localhost:5435` si `U
 - [OpenAPI](http://localhost:8082/v3/api-docs).
 - [Health](http://localhost:8082/actuator/health).
 - Teste: `./mvnw test` sau `.\mvnw.cmd test`, cu Java 21 si Docker pentru Testcontainers.
-- [Plan manual de testare](../reverse-proxy/docs/PLAN-TESTARE.md) si [testare Docker integrata](../reverse-proxy/README.md#testare).
+- [Plan manual de testare](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy/-/blob/main/docs/PLAN-TESTARE.md) si [testare Docker integrata](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy/-/blob/main/README.md#testare).
 
 Testele verifica CRUD, asocierea, validarea proprietarului, cautarea, persistenta si accesul pentru roluri diferite. Build-ul imaginii Docker omite testele.
 

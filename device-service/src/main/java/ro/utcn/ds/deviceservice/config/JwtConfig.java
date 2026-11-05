@@ -60,8 +60,12 @@ public class JwtConfig {
         String role = jwt.getClaimAsString("role");
         String type = jwt.getClaimAsString("token_type");
         boolean valid = jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(Instant.now());
-        valid &= "access".equals(type) && ("ADMIN".equals(role) || "CLIENT".equals(role))
-                && isUserSubject(jwt.getSubject());
+        if ("service".equals(type)) {
+            valid &= "SERVICE".equals(role) && "auth-service".equals(jwt.getSubject());
+        } else {
+            valid &= "access".equals(type) && ("ADMIN".equals(role) || "CLIENT".equals(role))
+                    && isUserSubject(jwt.getSubject());
+        }
         return valid ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(
                 new OAuth2Error("invalid_token", "Invalid application token.", null));
     }
