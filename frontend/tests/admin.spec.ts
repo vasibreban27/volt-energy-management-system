@@ -56,6 +56,7 @@ async function setupApi(page: Page, role = 'ADMIN', userCount = 12) {
 
   await page.route('**/api/auth/**', async (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/admin/user-deletions') return route.fulfill({ json: [] })
     if (path.endsWith('/csrf'))
       return route.fulfill({
         json: { token: 'admin-csrf', headerName: 'X-XSRF-TOKEN' },
@@ -69,7 +70,7 @@ async function setupApi(page: Page, role = 'ADMIN', userCount = 12) {
   })
 
   await page.route(
-    /\/api\/(users|devices)(\/|\?|$)|\/api\/auth\/admin\/users$/,
+    /\/api\/(users|devices)(\/|\?|$)|\/api\/auth\/admin\/users(\/|$)/,
     async (route) => {
       const request = route.request()
       const url = new URL(request.url())
@@ -101,7 +102,7 @@ async function setupApi(page: Page, role = 'ADMIN', userCount = 12) {
       }
 
       const resourcePath =
-        url.pathname === '/api/auth/admin/users' ? '/api/users' : url.pathname
+        url.pathname.replace('/api/auth/admin/users', '/api/users')
       const [, , kind, id, association] = resourcePath.split('/')
       if (!id && method === 'GET') {
         if (listStatus !== 200)
@@ -189,7 +190,7 @@ async function setupApi(page: Page, role = 'ADMIN', userCount = 12) {
         }
         if (method === 'DELETE') {
           users = users.filter((item) => item.id !== id)
-          return route.fulfill({ status: 204 })
+          return route.fulfill({ status: 202, json: { userId: id, step: 'DEVICES', attempts: 0, lastError: null } })
         }
         return route.fulfill({ json: user })
       }
@@ -323,7 +324,7 @@ test('admin creates a complete account and manages its profile without changing 
     .click()
   await dialog.getByRole('button', { name: 'Confirmă' }).click()
   await expect(page).toHaveURL('/admin/users')
-  await expect(page.getByText('Profilul a fost șters.')).toBeVisible()
+  await expect(page.getByText(/Cererea de ștergere a fost înregistrată/)).toBeVisible()
   expect(api.writes().every((request) => request.csrf === 'admin-csrf')).toBe(
     true,
   )
@@ -862,4 +863,17 @@ test('admin pages fit the viewport', async ({ page }, testInfo) => {
       fullPage: true,
     })
   }
+})
+
+test('pending deletions are visible and refresh until cleanup completes', async ({ page }) => {
+  await setupApi(page)
+  let pending = true
+  await page.route('**/api/auth/admin/user-deletions', route => route.fulfill({
+    json: pending ? [{ userId: clientId, step: 'DEVICES', attempts: 1, lastError: 'DEVICES_CLEANUP_FAILED' }] : [],
+  }))
+  await page.goto('/admin/users')
+  await expect(page.getByText(/Un serviciu nu a răspuns/)).toBeVisible()
+  await expect(page.getByText('Ștergere în curs', { exact: true })).toBeVisible()
+  pending = false
+  await expect(page.getByText(/operații de ștergere în curs/)).toHaveCount(0, { timeout: 12000 })
 })

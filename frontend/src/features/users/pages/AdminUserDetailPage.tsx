@@ -27,7 +27,7 @@ export default function AdminUserDetailPage() {
     if (userId === user?.id) {
       expireSession()
       navigate('/login', { replace: true })
-    } else navigate('/admin/users', { replace: true, state: { deleted: true } })
+    } else navigate('/admin/users', { replace: true, state: { deletionRequested: true } })
   }
 
   return (
@@ -63,7 +63,7 @@ export default function AdminUserDetailPage() {
               <DeleteAction
                 label="Șterge utilizatorul"
                 title={`Ștergi profilul @${profile.username}?`}
-                description={`Profilul va fi eliminat. Asocierile dispozitivelor și credențialele sunt gestionate separat.${userId === user?.id ? ' Vei fi deconectat din interfață.' : ''}`}
+                description={`Contul va fi blocat imediat. Dispozitivele vor fi dezasociate și păstrate, iar profilul și credențialele vor fi șterse. Dacă un serviciu nu răspunde, operația continuă automat.${userId === user?.id ? ' Vei fi deconectat din interfață.' : ''}`}
                 onConfirm={() => usersApi.remove(profile.id)}
                 onDeleted={deleted}
               />

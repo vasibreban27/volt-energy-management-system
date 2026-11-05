@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import AddRounded from '@mui/icons-material/AddRounded'
 import RefreshRounded from '@mui/icons-material/RefreshRounded'
@@ -18,13 +18,26 @@ export default function AdminUsersPage() {
   const [attempt, setAttempt] = useState(0)
   const [search, setSearch] = useState('')
   const load = useCallback(
-    (signal: AbortSignal) => usersApi.list(page, size, sort, signal, search),
+    async (signal: AbortSignal) => {
+      const deletions = await usersApi.pendingDeletions(signal)
+      const profiles = await usersApi.list(page, size, sort, signal, search)
+      return { profiles, deletions }
+    },
     [page, size, sort, search],
   )
   const resource = useApiResource(
     `admin-users:${page}:${size}:${sort}:${search}:${attempt}`,
     load,
   )
+
+  const pending = resource.status === 'success' ? resource.data.deletions : []
+  const hasPending = pending.length > 0
+
+  useEffect(() => {
+    if (!hasPending) return
+    const timer = window.setInterval(() => setAttempt((current) => current + 1), 5000)
+    return () => window.clearInterval(timer)
+  }, [hasPending])
 
   return (
     <div className="dashboard-content admin-page">
@@ -43,9 +56,16 @@ export default function AdminUsersPage() {
           <AddRounded /> Adaugă utilizator
         </Link>
       </div>
-      {location.state?.deleted === true && (
+      {location.state?.deletionRequested === true && (
         <div className="notice notice--success" role="status">
-          Profilul a fost șters.
+          Cererea de ștergere a fost înregistrată. Contul este blocat, iar curățarea datelor continuă automat.
+        </div>
+      )}
+      {hasPending && (
+        <div className="notice notice--success" role="status">
+          {pending.length} operații de ștergere în curs. Lista se actualizează automat.
+          {pending.some((deletion) => deletion.lastError) &&
+            ' Un serviciu nu a răspuns; sistemul reîncearcă automat.'}
         </div>
       )}
       <SearchField
@@ -60,7 +80,7 @@ export default function AdminUsersPage() {
       <div className="device-toolbar">
         <span className="device-total">
           {resource.status === 'success'
-            ? `${resource.data.totalElements} profiluri`
+            ? `${resource.data.profiles.totalElements} profiluri`
             : 'Profiluri utilizatori'}
         </span>
         <div className="device-toolbar-controls">
@@ -99,7 +119,7 @@ export default function AdminUsersPage() {
       )}
       {resource.status === 'success' && (
         <>
-          {resource.data.content.length ? (
+          {resource.data.profiles.content.length ? (
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <caption className="sr-only">Utilizatori</caption>
@@ -113,7 +133,7 @@ export default function AdminUsersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {resource.data.content.map((profile) => (
+                  {resource.data.profiles.content.map((profile) => (
                     <tr key={profile.id}>
                       <td>
                         <Link
@@ -137,12 +157,16 @@ export default function AdminUsersPage() {
                       <td>
                         <div className="admin-row-actions">
                           <Link to={`/admin/users/${profile.id}`}>Detalii</Link>
-                          <Link
-                            to={`/admin/users/${profile.id}/edit`}
-                            aria-label={`Editează ${profile.username}`}
-                          >
-                            Editează
-                          </Link>
+                          {pending.some((deletion) => deletion.userId === profile.id) ? (
+                            <span className="role-badge">Ștergere în curs</span>
+                          ) : (
+                            <Link
+                              to={`/admin/users/${profile.id}/edit`}
+                              aria-label={`Editează ${profile.username}`}
+                            >
+                              Editează
+                            </Link>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -163,9 +187,9 @@ export default function AdminUsersPage() {
               }}
             />
           )}
-          {resource.data.totalElements > 0 && (
+          {resource.data.profiles.totalElements > 0 && (
             <Pagination
-              data={resource.data}
+              data={resource.data.profiles}
               onPageChange={setPage}
               onSizeChange={(value) => {
                 setSize(value)

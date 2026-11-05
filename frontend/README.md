@@ -77,9 +77,15 @@ Access token-ul si refresh token-ul sunt in cookie-uri HttpOnly, nu in localStor
 
 Login-ul local foloseste username si parola aplicatiei. Un cont exclusiv Google continua sa foloseasca Google chiar daca username-ul este modificat; parola Gmail nu este o parola locala.
 
+## Stergerea utilizatorilor
+
+Confirmarea trimite `DELETE /api/auth/admin/users/{id}`. Raspunsul `202` confirma inregistrarea operatiei, nu finalizarea imediata. Contul este blocat, dispozitivele sunt dezasociate si pastrate, iar profilul si credentialele sunt eliminate de worker-ul backend.
+
+Lista administrativa citeste `GET /api/auth/admin/user-deletions`, marcheaza profilurile in curs de stergere si se actualizeaza la 5 secunde cat timp exista operatii active. Daca o dependenta nu raspunde, interfata indica reincercarea automata. Worker-ul continua si dupa inchiderea paginii sau stergerea contului administratorului care a initiat operatia.
+
 ## Pornire in Docker
 
-Configuratia completa si pregatirea `.env` sunt in [README-ul general](../README.md). Din `reverse-proxy`:
+Configuratia completa si pregatirea `.env` sunt in [README-ul general](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_assignment1). Din `reverse-proxy`:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
@@ -134,7 +140,7 @@ npm run test:e2e
 
 `PLAYWRIGHT_PREVIEW=true` ruleaza testele pe build-ul servit de Vite Preview, pe portul 5173. Implicit, Playwright porneste serverul de dezvoltare. Testele acopera scenarii desktop si mobil, folosind raspunsuri API simulate pentru auth, profil, client si admin.
 
-Integrarea cu backend-ul real se testeaza separat, prin [testele Docker](../reverse-proxy/README.md#testare) si [planul manual](../reverse-proxy/docs/PLAN-TESTARE.md).
+Integrarea cu backend-ul real se testeaza separat, prin [testele Docker](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy/-/blob/main/README.md#testare) si [planul manual](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy/-/blob/main/docs/PLAN-TESTARE.md).
 
 ## Limite ale versiunii curente
 

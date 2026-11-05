@@ -23,3 +23,13 @@ export type UserSort =
   | 'lastName,asc'
   | 'email,asc'
   | 'role,asc'
+
+export interface AccountDeletion {
+  userId: string
+  step: 'DEVICES' | 'PROFILE' | 'CREDENTIALS' | 'COMPLETED'
+  attempts: number
+  nextAttemptAt: string | null
+  lastError: string | null
+  createdAt: string
+  completedAt: string | null
+}

@@ -2,6 +2,7 @@ import { get, post, put, remove } from '../../api/httpClient'
 import { authenticatedRequest } from '../../api/authenticatedRequest'
 import { resourcePath } from '../../api/resourcePath'
 import type {
+  AccountDeletion,
   CreateAccountRequest,
   ProfileFields,
   UserFields,
@@ -44,6 +45,12 @@ export const usersApi = {
     authenticatedRequest(() =>
       put<UserProfile>(resourcePath('users', id), fields),
     ),
+  pendingDeletions: (signal?: AbortSignal) =>
+    authenticatedRequest(() =>
+      get<AccountDeletion[]>('/api/auth/admin/user-deletions', { signal }),
+    ),
   remove: (id: string) =>
-    authenticatedRequest(() => remove(resourcePath('users', id))),
+    authenticatedRequest(() =>
+      remove<AccountDeletion>(`/api/auth/admin/users/${encodeURIComponent(id)}`),
+    ),
 }
