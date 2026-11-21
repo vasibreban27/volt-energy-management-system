@@ -1,0 +1,64 @@
+# Monitoring service
+
+Microserviciul primeste masuratori de energie prin RabbitMQ, le salveaza in PostgreSQL si ofera consumul orar al unui dispozitiv pentru o zi. Pastreaza propria baza de date. Nu citeste baza `device-service`.
+
+## Fluxul datelor
+
+1. `device-service` scrie automat in `device_sync_outbox` o copie a dispozitivului la creare, modificare, asociere, dezasociere sau stergere. Migratia V4 adauga si dispozitivele deja existente.
+2. Cand profilul `messaging` este activ, un worker publica aceste evenimente pe brokerul `sync-rabbitmq`, exchange `sync.events`, routing key `device.changed`. Randul din outbox este marcat publicat doar dupa confirmarea brokerului. Evenimentele au un `eventId` crescator; monitoring ignora copiile intarziate.
+3. Monitoring consuma evenimentele din `sync.monitoring-service` si actualizeaza copia locala `monitored_devices`. Un dispozitiv sters devine inactiv; istoricul ramane in baza.
+4. Un contor sau simulator extern publica masuratorile pe brokerul `data-rabbitmq`, exchange `meter.readings.exchange`, routing key `meter.readings`. Monitoring le consuma din `meter.readings.queue`.
+5. Fiecare masuratoare este inserata o singura data, dupa perechea `(device_id, measured_at)`. In aceeasi tranzactie creste totalul orei UTC in `hourly_consumption`. Constrangerile unice si `ON CONFLICT` previn dublarea la retransmitere si pierderea actualizarilor concurente.
+6. `GET /api/consumption/daily` citeste cele 24 de intervale orare. Lipsa unei masuratori este reprezentata prin `null`, nu prin zero.
+
+O masuratoare reprezinta energia consumata in intervalul raportat, in kWh, nu valoarea cumulativa a contorului. `maxConsumption` este copiat pentru metadate; acest serviciu nu genereaza inca alerte de depasire.
+
+## Configurare si pornire
+
+Sunt necesare Java 21, PostgreSQL 17, cele doua instante RabbitMQ si acelasi `JWT_SECRET`/`JWT_ISSUER` ca in `auth-service`. Pentru Docker, copiati fisierele `.env.example` in `.env` pentru `messaging` si `monitoring-service`. Completati parolele, copiati secretul JWT existent si puneti aceeasi parola RabbitMQ in `messaging`, `device-service` si `monitoring-service`. In `device-service/.env`, activati `SPRING_PROFILES_ACTIVE=dev,messaging` si setati `SYNC_RABBITMQ_HOST=sync-rabbitmq`, `SYNC_RABBITMQ_PORT=5672`. In `monitoring-service/.env`, folositi `SPRING_PROFILES_ACTIVE=dev,messaging`.
+
+Din `reverse-proxy`, `docker compose up -d --build` porneste si cele doua broker-e, baza monitoring si serviciul. `reverse-proxy/.env.example` include adresa interna `MONITORING_SERVICE_URL`. Pentru instalatii existente, Compose foloseste implicit `http://monitoring-service:8084`.
+
+Daca ati pornit anterior `messaging` si `monitoring-service` ca proiecte Compose separate, opriti containerele acestora inainte de pornirea Compose principal, ca sa eliberati porturile 5672/5673/5437/8084. Volumele au nume fixe si pastreaza datele; nu folositi `down -v`.
+
+Pentru rulare in IDE, porniti bazele si broker-ele din Compose, apoi setati variabilele din `.env.example` in configuratia de Run. Folositi `DB_URL=jdbc:postgresql://localhost:5437/monitoring_db`, `DATA_RABBITMQ_HOST=localhost`, `DATA_RABBITMQ_PORT=5672`, `SYNC_RABBITMQ_HOST=localhost`, `SYNC_RABBITMQ_PORT=5673`. Fisierul `.env` nu este incarcat automat de IntelliJ. Profilul `dev` singur dezactiveaza consumatorii RabbitMQ; `dev,messaging` ii activeaza.
+
+Verificare: `GET http://localhost:8084/actuator/health`. Migrarile Flyway creeaza `monitored_devices`, `energy_readings`, `hourly_consumption`; in `device-service`, V4 creeaza outbox-ul. Portul bazei monitoring pe gazda este `5437`.
+
+## Contracte RabbitMQ
+
+Evenimentul de sincronizare este o fotografie completa a dispozitivului, nu un patch:
+
+```json
+{"eventId":12,"eventType":"DEVICE_UPDATED","deviceId":"550e8400-e29b-41d4-a716-446655440000","name":"Meter","maxConsumption":5.0,"userId":null}
+```
+
+`eventType` poate fi `DEVICE_CREATED`, `DEVICE_UPDATED`, `DEVICE_DELETED`, `DEVICE_ASSIGNED` sau `DEVICE_UNASSIGNED`. Publisher-ul actual emite `CREATED`, `UPDATED` si `DELETED`; schimbarea proprietarului este un `UPDATED` cu `userId` curent. `eventId` lipsa este acceptat pentru probe manuale, dar nu ofera protectie la evenimente livrate in alta ordine.
+
+Mesajul de masurare:
+
+```json
+{"timestamp":"2026-11-21T10:10:00Z","device_id":"550e8400-e29b-41d4-a716-446655440000","measurement_value":0.45}
+```
+
+Timestamp-ul trebuie sa fie ISO-8601 cu fus orar, UUID-ul trebuie sa existe in copia monitoring, iar valoarea trebuie sa fie nenegativa. Publicati prin exchange si routing key, dupa ce sincronizarea dispozitivului a ajuns in monitoring. Mesajele invalide, cele pentru dispozitive necunoscute si cele esuate ajung in `meter.readings.dlq`; evenimentele de sincronizare esuate ajung in `sync.monitoring-service.dlq`. Pentru reexecutie, corectati cauza si republicati mesajul pe exchange-ul de origine. Nu trimiteti direct in coada principala.
+
+## API si acces
+
+`GET http://localhost:8000/api/consumption/daily?deviceId=<uuid>&date=2026-11-21`
+
+Exemplu de raspuns prescurtat:
+
+```json
+{"deviceId":"550e8400-e29b-41d4-a716-446655440000","date":"2026-11-21","hourlyConsumption":[{"hour":0,"energyKwh":null},{"hour":1,"energyKwh":0.45}]}
+```
+
+Raspunsul real contine toate cele 24 de ore UTC (`0` pana la `23`). Gateway-ul cere o sesiune valida prin ForwardAuth. Serviciul valideaza separat JWT-ul HS256 din cookie-ul `access_token` sau din header-ul Bearer. Clientul poate vedea numai dispozitivele care ii sunt asociate acum; administratorul poate vedea orice dispozitiv activ. Fara autentificare: `401`; dispozitiv inexistent, sters sau apartinand altui client: `404`.
+
+Erorile HTTP au acelasi format JSON ca in celelalte servicii (`timestamp`, `status`, `error`, `message`, `path`, `validationErrors`). `LoggingAspect` inregistreaza metoda, ruta, durata si tipul erorii pentru apelurile controllerului, fara parametrii cererii sau datele de consum. `logback-spring.xml` scrie in consola si in `./logs/monitoring-service.log`, cu rotatie zilnica si la 10 MB, pastrand implicit 7 zile. In Docker, directorul `logs` este montat din proiect. Nivelul aplicatiei se poate seta cu `APP_LOG_LEVEL`.
+
+## Verificari si limite
+
+`mvnw.cmd test` ruleaza testele unitare. Pentru un test complet este necesar Docker cu PostgreSQL si RabbitMQ. Verificati un dispozitiv sincronizat, publicati doua masuratori in aceeasi ora, republicati una si confirmati ca totalul creste o singura data. Testati apoi un client strain (`404`) si un administrator (`200`).
+
+Nu exista in acest proiect un simulator de contor pornit automat; mesajele de masurare trebuie publicate de un producator extern. Nu exista inca alerte de depasire, recuperare automata a mesajelor din DLQ sau recalculare daca o masuratoare deja salvata este corectata ulterior cu acelasi timestamp. Orele sunt definite in UTC, inclusiv la trecerile la ora de vara.
