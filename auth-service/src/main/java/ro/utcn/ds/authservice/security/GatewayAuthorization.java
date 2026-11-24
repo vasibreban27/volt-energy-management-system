@@ -57,6 +57,7 @@ public class GatewayAuthorization {
             return admin && method.equals("PUT");
         }
         if (path.equals("/api/devices")) return method.equals("GET") || (admin && method.equals("POST"));
+        if (path.equals("/api/consumption/daily")) return method.equals("GET");
         if (path.matches("/api/devices/" + ID)) {
             return Set.of("GET", "PUT").contains(method) || (admin && method.equals("DELETE"));
         }
