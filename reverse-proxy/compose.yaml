@@ -7,6 +7,10 @@ include:
     env_file: ../device-service/.env
   - path: ../auth-service/compose.yaml
     env_file: ../auth-service/.env
+  - path: ../messaging/compose.yaml
+    env_file: ../messaging/.env
+  - path: ../monitoring-service/compose.yaml
+    env_file: ../monitoring-service/.env
 
 services:
   reverse-proxy:
@@ -29,6 +33,7 @@ services:
       AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
       USER_SERVICE_URL: ${USER_SERVICE_URL}
       DEVICE_SERVICE_URL: ${DEVICE_SERVICE_URL}
+      MONITORING_SERVICE_URL: ${MONITORING_SERVICE_URL:-http://monitoring-service:8084}
 
     volumes:
       - ./config/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
@@ -42,6 +47,8 @@ services:
       user-service:
         condition: service_healthy
       device-service:
+        condition: service_healthy
+      monitoring-service:
         condition: service_healthy
       frontend:
         condition: service_healthy
@@ -60,6 +67,23 @@ services:
       timeout: 5s
       retries: 6
       start_period: 10s
+
+  simulator:
+    image: simulator:local
+    build:
+      context: ../simulator
+    restart: unless-stopped
+    env_file: ../simulator/.env
+    networks: [sd-proxy]
+    depends_on:
+      data-rabbitmq:
+        condition: service_healthy
+      sync-rabbitmq:
+        condition: service_healthy
+      device-service:
+        condition: service_healthy
+      monitoring-service:
+        condition: service_healthy
 
 networks:
   sd-proxy:

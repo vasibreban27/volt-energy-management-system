@@ -296,12 +296,12 @@ Executa la final, numai pe datele QA:
 | --- | --- | --- |
 | X01 | Ca ADMIN-QA, din lista utilizatorilor editeaza propriul rol la CLIENT. | Sesiunea se reincarca, meniul admin dispare si rutele administrative nu mai sunt accesibile. Administratorul de rezerva poate restabili rolul. |
 | X02 | Ca ADMIN, sterge un dispozitiv QA dupa confirmare. Reincarca lista si incearca detaliile vechi. | Dispozitivul dispare; GET ulterior ca ADMIN: 404. |
-| X03 | Elimina asocierile unui CLIENT QA, apoi sterge profilul lui din admin. Incearca un login nou cu credentialele sale. | Profilul dispare si autentificarea este refuzata, chiar daca auth-service pastreaza randul credentialelor. |
+| X03 | Sterge contul unui CLIENT QA care are dispozitive asociate, apoi incearca un login nou. | Cererea este acceptata, contul este blocat, dispozitivele devin neasociate si sunt pastrate; profilul, credentialele si refresh token-urile sunt eliminate automat. |
 | X04 | Ca ADMIN-QA, sterge propriul profil din lista administrativa, dupa terminarea celorlalte teste. | Revenire la login; contul nu se mai poate autentifica normal. Administratorul de rezerva ramane disponibil. |
 
 Comportamente actuale care trebuie explicate la prezentare:
 
-- Stergerea profilului din user-service nu sterge automat credentialele din auth-service si nu elimina automat asocierile din device-service. Nu declara acest flux drept stergere distribuita completa a contului. Pentru demonstratia obisnuita, elimina mai intai asocierile si dispozitivele QA.
+- Stergerea contului este asincrona si coordonata de auth-service. `202` inseamna cerere salvata, nu cleanup deja finalizat. Metadatele operatiei si UUID-ul blocat pentru asocieri sunt pastrate pentru siguranta reincercarilor.
 - Daca verifici separat stergerea unui profil cu un dispozitiv asociat, asocierea ramane in API, iar frontend-ul poate afisa `Profil indisponibil`. Administratorul poate elimina asocierea. Acesta este un comportament cunoscut al implementarii, nu un rezultat de inventat ca succes al stergerii complete.
 - Schimbarea parolei, recuperarea parolei si legarea unui cont local de Google nu au flux/API implementat pentru utilizator. Swagger nu poate testa operatii inexistente. Editarea profilului trebuie sa pastreze parola existenta.
 - Nu exista masuratori de consum si grafice reale in contractul curent al dispozitivelor; se verifica valoarea maxima configurata.
@@ -335,3 +335,20 @@ La FAIL noteaza pasii, mesajul exact, statusul si rezultatul care trebuia obtinu
 Nu marca un caz de securitate drept PASS numai pentru ca butonul lipseste din UI;
 trebuie verificat si refuzul cererii API. Nu include parole, cookie-uri sau tokenuri
 in capturile folosite la prezentare.
+
+## 12. Stergere distribuita si reincercari
+
+Folositi numai conturi/dispozitive QA si pastrati un administrator de rezerva.
+
+| Caz | Pasi | Rezultat asteptat |
+| --- | --- | --- |
+| D01 | Stergeti din frontend un CLIENT QA cu minimum doua dispozitive. | Mesaj de acceptare, blocare cont, lista actualizata automat. Dispozitivele raman fara proprietar; profilul dispare. |
+| D02 | Incercati login si refresh cu sesiunea contului sters. | Autentificarea este refuzata; credentialele si refresh token-urile sunt eliminate la final. |
+| D03 | Din Swagger auth, cititi `GET /api/auth/admin/users/{id}/deletion`. | Etapa ajunge la COMPLETED. DELETE repetat pe acelasi UUID raspunde 200, fara efecte suplimentare. |
+| D04 | Opriti device-service, apoi cereti stergerea unui cont QA din frontend. | 202; cont blocat, profil pastrat pana la cleanup, etapa DEVICES cu incercari si nextAttemptAt. |
+| D05 | Reporniti auth-service cu device-service inca oprit, apoi reporniti device-service. | Cererea ramane in baza si este reluata automat; finalizare fara repetarea actiunii din browser. |
+| D06 | Dupa acceptarea cererii, opriti temporar user-service, apoi reporniti-l. | Worker-ul pastreaza etapa PROFILE daca apelul nu reuseste si continua dupa revenire. Gateway-ul poate raporta indisponibilitate cat timp user-service este oprit. |
+| D07 | Incercati `DELETE /api/users/{id}` ca ADMIN si endpoint-ul intern device ca ADMIN. | 403; stergerea completa nu poate fi ocolita. Prefixul /internal/ prin gateway raspunde 404. |
+| D08 | Incercati asocierea unui dispozitiv la UUID-ul sters, prin Swagger device. | 409; niciun dispozitiv nu ramane atasat profilului sters. |
+
+Verificati separat in baze: zero randuri users/auth_accounts pentru UUID si zero refresh_tokens pentru vechiul cont; toate dispozitivele acelui proprietar au user_id null. account_deletions si device_owners pastreaza numai metadate tehnice/UUID-uri. Nu stergeti volumele si nu folositi conturi reale pentru aceste teste.

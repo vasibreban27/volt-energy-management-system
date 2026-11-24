@@ -14,6 +14,28 @@ import uuid
 import urllib.request
 
 from smoke import ROOT, command, free_port, verify_flow, bootstrap_admin
+from account_deletion import verify_deletion
+
+
+def cleanup(compose, compose_file, prefix, resources):
+    assert prefix.startswith("sd-docker-test-")
+    if compose_file.exists():
+        subprocess.run([*compose, "down", "--timeout", "5"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # A partial Compose shutdown must not leave test databases running.
+    containers = command("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=" + prefix).split()
+    if containers:
+        for container in containers:
+            name = command("docker", "inspect", "--format", "{{.Name}}", container).lstrip("/")
+            assert name.startswith(prefix + "-")
+        command("docker", "rm", "-f", *containers)
+    for kind, name in reversed(resources):
+        assert kind in ("network", "volume")
+        assert name.startswith(prefix + "-")
+        existing = command("docker", kind, "ls", "--format", "{{.Name}}")
+        if name in existing.splitlines():
+            command("docker", kind, "rm", name)
+    compose_file.unlink(missing_ok=True)
 
 
 def main():
@@ -65,11 +87,16 @@ def main():
                                    POSTGRES_PASSWORD=db_password, CORS_ALLOWED_ORIGINS=origin, FRONTEND_BASE_URL=origin)
                 environment.pop("GOOGLE_CLIENT_ID", None)
                 environment.pop("GOOGLE_CLIENT_SECRET", None)
+                if name == "auth-service":
+                    environment.update(ACCOUNT_DELETION_POLL_INTERVAL="500ms", ACCOUNT_DELETION_RETRY_DELAY="1s",
+                                       ACCOUNT_DELETION_MAX_RETRY_DELAY="2s")
+                if name in {"user-service", "device-service", "monitoring-service"}:
+                    environment["SPRING_PROFILES_ACTIVE"] = "dev,messaging"
         compose_file.write_text(json.dumps(model), encoding="utf-8")
         with (temporary / "startup.log").open("w", encoding="utf-8") as log:
             subprocess.run([*compose, "up", "-d", "--no-build", "--wait", "--wait-timeout", "300"],
                            check=True, stdout=log, stderr=subprocess.STDOUT)
-        print("All eight containers are running on isolated networks and volumes.", flush=True)
+        print(f"All {len(model['services'])} containers are running on isolated networks and volumes.", flush=True)
         user_db = command(*compose, "ps", "-q", "user-db")
         device_port = next(p["published"] for p in model["services"]["device-service"]["ports"] if p["target"] == 8082)
         database_name = model["services"]["user-db"]["environment"]["POSTGRES_DB"]
@@ -77,6 +104,7 @@ def main():
             bootstrap_admin(origin, user_db, "verification", database_name)
         else:
             verify_flow(origin, user_db, "verification", database_name, f"http://localhost:{device_port}")
+            verify_deletion(origin, compose, model)
         for path in ["/login", "/register", "/admin/users", "/devices"]:
             response = urllib.request.urlopen(origin + path, timeout=10)
             html = response.read().decode()
@@ -96,12 +124,7 @@ def main():
         print("Verification logs:", temporary, flush=True)
         raise
     finally:
-        if compose_file.exists():
-            subprocess.run([*compose, "down"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for kind, name in reversed(resources):
-            assert name.startswith(prefix + "-")
-            subprocess.run(["docker", kind, "rm", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        compose_file.unlink(missing_ok=True)
+        cleanup(compose, compose_file, prefix, resources)
 
 
 if __name__ == "__main__":

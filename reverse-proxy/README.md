@@ -1,8 +1,8 @@
 # Infrastructura Docker si reverse proxy
 
-Acest proiect orchestreaza aplicatia Energy Management System si configureaza Traefik drept punct de intrare HTTP. Proiectul Docker Compose se numeste `energy-management-app` si include cele trei microservicii, bazele lor, frontend-ul si serviciul reverse-proxy.
+Acest proiect orchestreaza aplicatia Energy Management System si configureaza Traefik drept punct de intrare HTTP. Proiectul Docker Compose se numeste `energy-management-app` si include cele patru microservicii, bazele lor, doua instante RabbitMQ, frontend-ul si reverse-proxy.
 
-Pentru descrierea arhitecturii si prima configurare consultati [README-ul general](../README.md).
+Pentru descrierea arhitecturii si prima configurare consultati [README-ul general](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_assignment1).
 
 ## Organizare
 
@@ -32,7 +32,7 @@ reverse-proxy/
 
 Sunt necesare Docker Desktop pornit si Docker Compose cu suport pentru `include`. Directoarele `auth-service`, `user-service`, `device-service`, `frontend` si `reverse-proxy` trebuie sa fie alaturate.
 
-La prima instalare, creati cate un `.env` din `.env.example` pentru cele trei backend-uri si pentru acest proiect, fara a suprascrie fisierele existente. Completati parolele bazelor si aceleasi valori `JWT_SECRET` si `JWT_ISSUER` in toate backend-urile. Pasii completi si generarea secretului sunt in README-ul general.
+La prima instalare, creati cate un `.env` din `.env.example` pentru cele patru backend-uri, `messaging` si acest proiect, fara a suprascrie fisierele existente. Completati parolele bazelor si aceleasi valori `JWT_SECRET` si `JWT_ISSUER` in toate backend-urile. Puneti aceleasi credentiale RabbitMQ in `messaging`, `user-service`, `device-service` si `monitoring-service`. Pasii completi sunt in README-ul general si in `monitoring-service/README.md`.
 
 Variabile din `reverse-proxy/.env`:
 
@@ -59,10 +59,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 Scriptul:
 
 1. Valideaza configuratia Compose si variabilele necesare.
-2. Verifica acelasi secret si acelasi emitent JWT in cele trei servicii.
+2. Verifica acelasi secret si acelasi emitent JWT in cele patru servicii, plus credentialele RabbitMQ inclusiv pentru simulator.
 3. Creeaza retelele si volumele externe care lipsesc.
-4. Construieste imaginile si porneste containerele.
-5. Asteapta pornirea si healthcheck-urile, cu limita de 300 de secunde.
+4. Construieste imaginile si porneste toate containerele, inclusiv simulatorul, in proiectul `energy-management-app`.
+5. Asteapta bazele si brokerii, apoi porneste backend-urile pe rand, pentru a evita supraincarcarea Docker Desktop la pornirea la rece. Fiecare etapa asteapta healthcheck-urile cel mult 300 de secunde.
 
 Pentru imagini deja actualizate:
 
@@ -75,8 +75,7 @@ Comenzi uzuale:
 ```powershell
 docker compose config --quiet
 docker compose ps
-docker compose logs -f auth-service user-service device-service
-docker compose up -d --build --wait
+docker compose logs -f auth-service user-service device-service monitoring-service simulator
 docker compose stop
 docker compose down
 ```
@@ -136,6 +135,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\promote-admin.
 Scriptul verifica profilul si existenta unui cont activ cu parola sau Google, apoi modifica rolul in ADMIN. Este necesar logout/login pentru emiterea unui nou JWT. Credentialele si dispozitivele existente sunt pastrate.
 
 Migrarile user-service si device-service introduc profiluri/dispozitive demonstrative, fara a crea automat credentiale. `scripts/sql/seed-demo-credentials.sql` este un script optional pentru opt conturi seed, contine hash-uri BCrypt si foloseste `ON CONFLICT (user_id) DO NOTHING`. Nu este rulat de Compose sau de scriptul de pornire. Parolele in clar nu sunt publicate in documentatie. Pentru o instalare noua, folositi inregistrarea si promovarea de mai sus, apoi creati conturi complete din admin.
+
+## Stergere distribuita
+
+Actiunea din frontend foloseste `DELETE /api/auth/admin/users/{id}`; accesul necesita ADMIN si CSRF. Raspunsul `202` indica o operatie persistenta in curs. Vechiul DELETE direct in user-service este refuzat administratorilor. Prefixul `/internal/` nu este rutat spre servicii sau frontend.
+
+Auth-service apeleaza intern device-service prin `DEVICE_SERVICE_BASE_URL`, dezasociaza dispozitivele, sterge profilul si elimina credentialele/token-urile. Acesta genereaza token-uri SERVICE la fiecare apel, inclusiv dupa restart. Configuratia din `.env` include `ACCOUNT_DELETION_POLL_INTERVAL=5s`, `ACCOUNT_DELETION_RETRY_DELAY=10s` si `ACCOUNT_DELETION_MAX_RETRY_DELAY=5m`.
+
+Migrarile noi adauga `account_deletions` in auth-db si `device_owners` in device-db, fara stergerea datelor existente. Progresul si marcajele pentru UUID-uri supravietuiesc restarturilor prin volumele persistente.
+
+Testul Docker verifica si stergerea cu device-service oprit, restartul auth-service, reluarea dupa indisponibilitatea user-service si cleanup-ul final in toate cele trei baze. Foloseste exclusiv containerele si volumele temporare ale testului.
 
 ## Google
 
