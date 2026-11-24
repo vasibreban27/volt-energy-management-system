@@ -27,6 +27,10 @@ services:
     depends_on:
       monitoring-db:
         condition: service_healthy
+      data-rabbitmq:
+        condition: service_healthy
+      sync-rabbitmq:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${APP_HOST_PORT}:${SERVER_PORT}"
     volumes:
@@ -41,7 +45,8 @@ services:
 
 volumes:
   monitoring-db-data:
-    name: monitoring-service-monitoring-db-data
+    external: true
+    name: monitoring-service_monitoring-db-data
 
 networks:
   monitoring-data:

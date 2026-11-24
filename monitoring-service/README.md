@@ -7,7 +7,7 @@ Microserviciul primeste masuratori de energie prin RabbitMQ, le salveaza in Post
 1. `device-service` scrie automat in `device_sync_outbox` o copie a dispozitivului la creare, modificare, asociere, dezasociere sau stergere. Migratia V4 adauga si dispozitivele deja existente.
 2. Cand profilul `messaging` este activ, un worker publica aceste evenimente pe brokerul `sync-rabbitmq`, exchange `sync.events`, routing key `device.changed`. Randul din outbox este marcat publicat doar dupa confirmarea brokerului. Evenimentele au un `eventId` crescator; monitoring ignora copiile intarziate.
 3. Monitoring consuma evenimentele din `sync.monitoring-service` si actualizeaza copia locala `monitored_devices`. Un dispozitiv sters devine inactiv; istoricul ramane in baza.
-4. Un contor sau simulator extern publica masuratorile pe brokerul `data-rabbitmq`, exchange `meter.readings.exchange`, routing key `meter.readings`. Monitoring le consuma din `meter.readings.queue`.
+4. Aplicatia separata [simulator](../simulator/README.md) sau un contor real publica masuratorile pe brokerul `data-rabbitmq`, exchange `meter.readings.exchange`, routing key `meter.readings`. Monitoring le consuma din `meter.readings.queue`.
 5. Fiecare masuratoare este inserata o singura data, dupa perechea `(device_id, measured_at)`. In aceeasi tranzactie creste totalul orei UTC in `hourly_consumption`. Constrangerile unice si `ON CONFLICT` previn dublarea la retransmitere si pierderea actualizarilor concurente.
 6. `GET /api/consumption/daily` citeste cele 24 de intervale orare. Lipsa unei masuratori este reprezentata prin `null`, nu prin zero.
 
@@ -17,7 +17,7 @@ O masuratoare reprezinta energia consumata in intervalul raportat, in kWh, nu va
 
 Sunt necesare Java 21, PostgreSQL 17, cele doua instante RabbitMQ si acelasi `JWT_SECRET`/`JWT_ISSUER` ca in `auth-service`. Pentru Docker, copiati fisierele `.env.example` in `.env` pentru `messaging` si `monitoring-service`. Completati parolele, copiati secretul JWT existent si puneti aceeasi parola RabbitMQ in `messaging`, `device-service` si `monitoring-service`. In `device-service/.env`, activati `SPRING_PROFILES_ACTIVE=dev,messaging` si setati `SYNC_RABBITMQ_HOST=sync-rabbitmq`, `SYNC_RABBITMQ_PORT=5672`. In `monitoring-service/.env`, folositi `SPRING_PROFILES_ACTIVE=dev,messaging`.
 
-Din `reverse-proxy`, `docker compose up -d --build` porneste si cele doua broker-e, baza monitoring si serviciul. `reverse-proxy/.env.example` include adresa interna `MONITORING_SERVICE_URL`. Pentru instalatii existente, Compose foloseste implicit `http://monitoring-service:8084`.
+Din `reverse-proxy`, `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1` construieste si porneste toate serviciile in acelasi proiect Compose, inclusiv cele doua broker-e, baza monitoring si simulatorul. `reverse-proxy/.env.example` include adresa interna `MONITORING_SERVICE_URL`. Pentru instalatii existente, Compose foloseste implicit `http://monitoring-service:8084`.
 
 Daca ati pornit anterior `messaging` si `monitoring-service` ca proiecte Compose separate, opriti containerele acestora inainte de pornirea Compose principal, ca sa eliberati porturile 5672/5673/5437/8084. Volumele au nume fixe si pastreaza datele; nu folositi `down -v`.
 
@@ -38,10 +38,12 @@ Evenimentul de sincronizare este o fotografie completa a dispozitivului, nu un p
 Mesajul de masurare:
 
 ```json
-{"timestamp":"2026-11-21T10:10:00Z","device_id":"550e8400-e29b-41d4-a716-446655440000","measurement_value":0.45}
+{"timestamp":1795255800000,"device_id":"550e8400-e29b-41d4-a716-446655440000","measurement_value":0.45}
 ```
 
-Timestamp-ul trebuie sa fie ISO-8601 cu fus orar, UUID-ul trebuie sa existe in copia monitoring, iar valoarea trebuie sa fie nenegativa. Publicati prin exchange si routing key, dupa ce sincronizarea dispozitivului a ajuns in monitoring. Mesajele invalide, cele pentru dispozitive necunoscute si cele esuate ajung in `meter.readings.dlq`; evenimentele de sincronizare esuate ajung in `sync.monitoring-service.dlq`. Pentru reexecutie, corectati cauza si republicati mesajul pe exchange-ul de origine. Nu trimiteti direct in coada principala.
+Timestamp-ul este numeric, in milisecunde Unix, conform cerintei temei; mesajele vechi cu timestamp ISO-8601 sunt inca acceptate. UUID-ul trebuie sa existe in copia monitoring, iar valoarea trebuie sa fie nenegativa. Publicati prin exchange si routing key, dupa ce sincronizarea dispozitivului a ajuns in monitoring. Mesajele invalide, cele pentru dispozitive necunoscute si cele esuate ajung in `meter.readings.dlq`; evenimentele de sincronizare esuate ajung in `sync.monitoring-service.dlq`. Pentru reexecutie, corectati cauza si republicati mesajul pe exchange-ul de origine. Nu trimiteti direct in coada principala.
+
+Dupa procesarea unei masuratori, consumatorul afiseaza in consola si in log identificatorul dispozitivului, timestamp-ul si energia primita. Astfel se pot verifica mesajele extrase din coada cu `docker compose logs -f monitoring-service`.
 
 ## API si acces
 
@@ -61,4 +63,4 @@ Erorile HTTP au acelasi format JSON ca in celelalte servicii (`timestamp`, `stat
 
 `mvnw.cmd test` ruleaza testele unitare. Pentru un test complet este necesar Docker cu PostgreSQL si RabbitMQ. Verificati un dispozitiv sincronizat, publicati doua masuratori in aceeasi ora, republicati una si confirmati ca totalul creste o singura data. Testati apoi un client strain (`404`) si un administrator (`200`).
 
-Nu exista in acest proiect un simulator de contor pornit automat; mesajele de masurare trebuie publicate de un producator extern. Nu exista inca alerte de depasire, recuperare automata a mesajelor din DLQ sau recalculare daca o masuratoare deja salvata este corectata ulterior cu acelasi timestamp. Orele sunt definite in UTC, inclusiv la trecerile la ora de vara.
+Simulatorul de demonstratie este in directorul `simulator` si porneste din acelasi Compose principal. Nu exista inca alerte de depasire, recuperare automata a mesajelor din DLQ sau recalculare daca o masuratoare deja salvata este corectata ulterior cu acelasi timestamp. Orele sunt definite in UTC, inclusiv la trecerile la ora de vara.
