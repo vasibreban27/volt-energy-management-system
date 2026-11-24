@@ -101,12 +101,13 @@ Pasii initiali sunt in [README-ul general](https://gitlab.com/ds2026_30644_breba
 | `DB_HOST_PORT`, `APP_HOST_PORT`, `SERVER_PORT` | Porturile bazei si aplicatiei |
 | `DEVICE_DB_VOLUME` | Volum extern persistent; exemplu `device-db-data` |
 | `USER_SERVICE_URL` | Adresa interna user-service |
+| `SYNC_RABBITMQ_HOST`, `SYNC_RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | Brokerul de sincronizare a utilizatorilor si dispozitivelor |
 | `JWT_SECRET`, `JWT_ISSUER` | Aceleasi valori ca in auth-service si user-service |
 | `COOKIE_SECURE`, `CORS_ALLOWED_ORIGINS` | Cookie-uri si CORS |
 | `SPRING_PROFILES_ACTIVE`, `APP_ENVIRONMENT`, `APP_LOG_LEVEL` | Profil, mediu si loguri |
 | `SWAGGER_ENABLED`, `JAVA_TOOL_OPTIONS` | Documentatie API si optiuni JVM |
 
-Compose-ul propriu porneste device-service si device-db. Pentru asociere este necesar user-service. Reteaua externa `sd-proxy` si volumul configurat sunt pregatite de scriptul general.
+Compose-ul propriu porneste device-service si device-db. Cu profilul `messaging`, serviciul consuma `USER_CREATED`, `USER_UPDATED` si `USER_DELETED` din `sync.device-service.users`, pastreaza utilizatorii activi in `known_users` si cere un snapshot complet la pornire. Un eveniment de stergere blocheaza noi asocieri si elibereaza dispozitivele existente. Daca un utilizator nu a ajuns inca prin RabbitMQ, asocierea foloseste verificarea HTTP existenta prin user-service. Reteaua externa `sd-proxy` si volumul configurat sunt pregatite de scriptul general.
 
 Pentru IDE, configurati explicit variabilele, `DB_URL` cu `localhost:5435` si `USER_SERVICE_URL=http://localhost:8081`. Spring Boot nu importa automat `.env`. Nu porniti doua instante pe acelasi port.
 

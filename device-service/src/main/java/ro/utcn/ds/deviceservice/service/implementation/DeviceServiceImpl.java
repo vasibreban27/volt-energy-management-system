@@ -16,6 +16,7 @@ import ro.utcn.ds.deviceservice.dto.response.PageResponse;
 import ro.utcn.ds.deviceservice.exception.BusinessException;
 import ro.utcn.ds.deviceservice.exception.ErrorMessages;
 import ro.utcn.ds.deviceservice.mapper.DeviceMapper;
+import ro.utcn.ds.deviceservice.messaging.UserSyncService;
 import ro.utcn.ds.deviceservice.repository.DeviceRepository;
 import ro.utcn.ds.deviceservice.repository.DeviceSpecifications;
 import ro.utcn.ds.deviceservice.security.DeviceAccess;
@@ -34,6 +35,7 @@ public class DeviceServiceImpl implements DeviceService {
     private final UserServiceClient userServiceClient;
     private final DeviceAccess deviceAccess;
     private final DeviceOwnershipService ownership;
+    private final UserSyncService userSync;
 
     @Override
     @Transactional
@@ -109,7 +111,9 @@ public class DeviceServiceImpl implements DeviceService {
     ) {
         ownership.requireAssignable(request.userId());
         Device device = findDeviceForUpdate(id);
-        userServiceClient.validateUserExists(request.userId());
+        if (!userSync.isKnownActive(request.userId())) {
+            userServiceClient.validateUserExists(request.userId());
+        }
 
         device.setUserId(request.userId());
         Device savedDevice = deviceRepository.saveAndFlush(device);

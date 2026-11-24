@@ -67,6 +67,7 @@ class DeviceServiceImplTest {
     private UserServiceClient userServiceClient;
 
     @Mock private DeviceOwnershipService ownership;
+    @Mock private ro.utcn.ds.deviceservice.messaging.UserSyncService userSync;
 
     private DeviceServiceImpl deviceService;
 
@@ -77,7 +78,7 @@ class DeviceServiceImplTest {
         // Exercise the real generated mapper, not a mocked mapping result.
         DeviceMapper mapper = Mappers.getMapper(DeviceMapper.class);
         deviceService = new DeviceServiceImpl(
-                deviceRepository, mapper, userServiceClient, new DeviceAccess(), ownership
+                deviceRepository, mapper, userServiceClient, new DeviceAccess(), ownership, userSync
         );
     }
 
@@ -269,6 +270,19 @@ class DeviceServiceImplTest {
         verify(userServiceClient).validateUserExists(USER_ID);
         assertThat(response.userId()).isEqualTo(USER_ID);
         verify(deviceRepository).saveAndFlush(existingDevice);
+    }
+
+    @Test
+    void assignKnownUserWithoutHttpLookup() {
+        Device existingDevice = device(null);
+        given(deviceRepository.findByIdForUpdate(DEVICE_ID)).willReturn(Optional.of(existingDevice));
+        given(deviceRepository.saveAndFlush(existingDevice)).willReturn(existingDevice);
+        given(userSync.isKnownActive(USER_ID)).willReturn(true);
+
+        DeviceResponse response = deviceService.assignDevice(DEVICE_ID, new AssignDeviceRequest(USER_ID));
+
+        assertThat(response.userId()).isEqualTo(USER_ID);
+        verifyNoInteractions(userServiceClient);
     }
 
     @ParameterizedTest
