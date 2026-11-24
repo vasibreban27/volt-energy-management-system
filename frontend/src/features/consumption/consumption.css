@@ -1,0 +1,72 @@
+.consumption-page .page-heading h1 { font-size: 32px; }
+.consumption-intro { display: flex; align-items: center; gap: 18px; padding: 23px 26px; border: 1px solid #dfe7d5; border-radius: 14px; background: #f0f4e9; }
+.consumption-intro h2 { font-size: 17px; font-weight: 750; letter-spacing: -.3px; margin: 0 0 8px; }
+.consumption-intro p { font-size: 12px; line-height: 1.8; color: #77866a; margin: 0; }
+.consumption-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 28px 0 20px; }
+.consumption-control { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: #737f69; font-size: 10px; font-weight: 600; }
+.consumption-control:first-child { flex: 1; min-width: 210px; max-width: 370px; }
+.consumption-control select, .consumption-date-input { height: 42px; border: 1px solid #dfe6d7; border-radius: 8px; background: white; color: #384a30; }
+.consumption-control select { width: 100%; padding: 8px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+.consumption-date-input { display: flex; align-items: center; gap: 7px; padding: 0 10px; }
+.consumption-date-input svg.MuiSvgIcon-root { font-size: 17px; color: #829475; }
+.consumption-date-input input { min-width: 0; border: 0; background: transparent; color: #384a30; font-size: 12px; outline: 0; }
+.consumption-control select:focus-visible, .consumption-date-input:focus-within, .consumption-refresh:focus-visible { outline: 3px solid #a9bf93; outline-offset: 2px; }
+.consumption-refresh { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border: 1px solid #dfe6d7; border-radius: 8px; background: white; color: #76896b; }
+.consumption-refresh:hover { background: #eff4e8; color: var(--green); }
+.consumption-device-link { margin: 0 0 13px auto; font-size: 11px; font-weight: 700; text-decoration: none; }
+.consumption-device-link:hover { text-decoration: underline; }
+.consumption-panel, .consumption-empty { border: 1px solid #e1e8d9; border-radius: 14px; background: white; }
+.consumption-panel { padding: 28px; }
+.consumption-panel-heading { display: flex; justify-content: space-between; align-items: start; gap: 14px; }
+.consumption-panel-heading h2 { margin: 8px 0 5px; font-size: 23px; letter-spacing: -.5px; }
+.consumption-panel-heading p { margin: 0; color: #829075; font-size: 12px; line-height: 1.8; }
+.consumption-period { flex-shrink: 0; padding: 8px 11px; border-radius: 20px; background: #f0f5e9; color: #547049; font-size: 10px; font-weight: 700; }
+.consumption-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 26px 0; }
+.consumption-summary > div { min-width: 0; padding: 16px 18px; border: 1px solid #e6ebdf; border-radius: 10px; background: #f8faf5; }
+.consumption-summary span { display: block; margin-bottom: 8px; color: #819075; font-size: 10px; }
+.consumption-summary strong { color: #345e3d; font-size: 21px; letter-spacing: -.5px; overflow-wrap: anywhere; }
+.consumption-summary small { color: #7c9075; font-size: 11px; font-weight: 600; }
+.consumption-figure { margin: 0; }
+.consumption-scroll-hint { display: none; }
+.consumption-chart-scroll { width: 100%; overflow-x: auto; }
+.consumption-chart { display: block; width: 100%; min-width: 680px; height: auto; }
+.consumption-grid-line { stroke: #e8ede2; stroke-width: 1; }
+.consumption-axis-label, .consumption-axis-unit { fill: #819075; font: 11px 'Manrope Variable', sans-serif; }
+.consumption-axis-unit { font-weight: 700; }
+.consumption-bar { fill: #79a05e; transition: fill .15s; }
+.consumption-bar:hover { fill: #24563e; }
+.consumption-figure figcaption { margin-top: 8px; color: #87947d; font-size: 11px; line-height: 1.7; }
+.consumption-values { margin-top: 26px; padding-top: 20px; border-top: 1px solid #e8ede2; }
+.consumption-values summary { width: fit-content; color: #426538; font-size: 12px; font-weight: 700; cursor: pointer; }
+.consumption-values summary:hover { text-decoration: underline; }
+.consumption-table-wrap { max-height: 340px; overflow: auto; margin-top: 16px; border: 1px solid #e6ebdf; border-radius: 9px; }
+.consumption-values table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.consumption-values th, .consumption-values td { padding: 10px 14px; border-bottom: 1px solid #edf0e9; text-align: left; }
+.consumption-values thead { position: sticky; top: 0; background: #f3f7ef; color: #526b49; }
+.consumption-values tbody th { font-weight: 700; color: #526b49; }
+.consumption-values tbody td { color: #667760; }
+.consumption-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; padding: 38px 24px; text-align: center; }
+.consumption-empty .section-icon { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 18px; border: 1px solid #e0e8d6; border-radius: 17px; background: #f4f7ee; color: #8aa36e; }
+.consumption-empty h2 { margin: 0 0 10px; font-size: 19px; }
+.consumption-empty p { max-width: 450px; margin: 0; color: #859476; font-size: 12px; line-height: 1.8; }
+.consumption-empty .button { width: auto; margin-top: 22px; }
+.device-detail-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 680px) {
+  .consumption-page .page-heading h1 { font-size: 27px; }
+  .consumption-intro { padding: 22px; }
+  .consumption-intro h2 { font-size: 16px; }
+  .consumption-controls { align-items: end; }
+  .consumption-control:first-child { max-width: none; flex-basis: 100%; }
+  .consumption-control:nth-child(2) { flex: 1; }
+  .consumption-date-input input { font-size: 16px; width: 100%; }
+  .consumption-device-link { flex-basis: 100%; margin: 2px 0 0; }
+  .consumption-panel { padding: 22px 17px; }
+  .consumption-panel-heading { flex-direction: column; }
+  .consumption-summary { grid-template-columns: 1fr; gap: 9px; }
+  .consumption-summary > div { padding: 12px 15px; }
+  .consumption-summary span { margin-bottom: 4px; }
+  .consumption-chart { min-width: 690px; }
+  .consumption-scroll-hint { display: block; margin: 8px 0 0; color: #67845c; font-size: 11px; font-weight: 700; }
+  .device-detail-actions { width: 100%; }
+  .device-detail-actions .device-edit-button { width: 100%; }
+}

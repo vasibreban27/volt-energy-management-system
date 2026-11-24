@@ -9,6 +9,7 @@ import LoginPage from '../features/auth/pages/LoginPage'
 import RegisterPage from '../features/auth/pages/RegisterPage'
 import GoogleCallbackPage from '../features/auth/pages/GoogleCallbackPage'
 import DevicesPage from '../features/devices/pages/DevicesPage'
+import ConsumptionPage from '../features/consumption/pages/ConsumptionPage'
 import DeviceDetailPage from '../features/devices/pages/DeviceDetailPage'
 import DeviceEditPage from '../features/devices/pages/DeviceEditPage'
 import AdminUsersPage from '../features/users/pages/AdminUsersPage'
@@ -86,6 +87,7 @@ export default function AppRoutes() {
         <Route index element={<HomePage />} />
         <Route path="profile" element={<MyProfilePage />} />
         <Route path="devices" element={<DevicesPage />} />
+        <Route path="consumption" element={<ConsumptionPage />} />
         <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
         <Route path="devices/:deviceId/edit" element={<DeviceEditPage />} />
         <Route element={<AdminRoute />}>

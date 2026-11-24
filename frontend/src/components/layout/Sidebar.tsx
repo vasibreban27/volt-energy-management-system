@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink } from 'react-router'
 import GridViewRounded from '@mui/icons-material/GridViewRounded'
 import DevicesOtherOutlined from '@mui/icons-material/DevicesOtherOutlined'
+import BarChartRounded from '@mui/icons-material/BarChartRounded'
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded'
 import PeopleOutlineRounded from '@mui/icons-material/PeopleOutlineRounded'
 import LogoutRounded from '@mui/icons-material/LogoutRounded'
@@ -39,6 +40,9 @@ export default function Sidebar() {
         </NavLink>
         <NavLink to="/devices" className="sidebar-link">
           <DevicesOtherOutlined /> Dispozitivele mele
+        </NavLink>
+        <NavLink to="/consumption" className="sidebar-link">
+          <BarChartRounded /> Istoric consum
         </NavLink>
         {user?.role === 'ADMIN' && (
           <>

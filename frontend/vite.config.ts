@@ -17,6 +17,10 @@ export default defineConfig(({ mode }) => {
           target: env.API_PROXY_TARGET || env.DEVICE_PROXY_TARGET || gateway,
           changeOrigin: true,
         },
+        '/api/consumption': {
+          target: env.API_PROXY_TARGET || env.MONITORING_PROXY_TARGET || gateway,
+          changeOrigin: true,
+        },
         '/api/users': {
           target: env.API_PROXY_TARGET || env.USER_PROXY_TARGET || gateway,
           changeOrigin: true,

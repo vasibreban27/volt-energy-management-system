@@ -22,6 +22,7 @@ function getBreadcrumb(pathname: string): Breadcrumb {
     return { title: 'Detalii', parent: section }
   }
   if (pathname === '/profile') return { title: 'Profilul meu' }
+  if (pathname === '/consumption') return { title: 'Istoric consum' }
   if (pathname === '/devices') return { title: 'Dispozitivele mele' }
   if (pathname.startsWith('/devices/'))
     return {

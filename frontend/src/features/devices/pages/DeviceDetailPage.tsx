@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
+import BarChartRounded from '@mui/icons-material/BarChartRounded'
 import ElectricalServicesRounded from '@mui/icons-material/ElectricalServicesRounded'
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined'
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded'
@@ -48,12 +49,20 @@ export default function DeviceDetailPage() {
               </h1>
               <p>Informațiile și configurația dispozitivului tău.</p>
             </div>
-            <Link
-              className="button button--primary device-edit-button"
-              to={`/devices/${device.id}/edit`}
-            >
-              <EditOutlined /> Editează dispozitivul
-            </Link>
+            <div className="device-detail-actions">
+              <Link
+                className="button button--secondary device-edit-button"
+                to={`/consumption?deviceId=${device.id}`}
+              >
+                <BarChartRounded /> Vezi consumul
+              </Link>
+              <Link
+                className="button button--primary device-edit-button"
+                to={`/devices/${device.id}/edit`}
+              >
+                <EditOutlined /> Editează dispozitivul
+              </Link>
+            </div>
           </div>
           {location.state?.deviceUpdated === true && (
             <div className="notice notice--success" role="status">

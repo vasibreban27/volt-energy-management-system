@@ -1,6 +1,6 @@
 # Frontend - Energy Management System
 
-Interfata web a aplicatiei, construita cu React si TypeScript. Permite autentificarea locala sau Google, editarea profilului, vizualizarea dispozitivelor proprii si administrarea utilizatorilor si dispozitivelor.
+Interfata web a aplicatiei, construita cu React si TypeScript. Permite autentificarea locala sau Google, editarea profilului, vizualizarea dispozitivelor si a consumului propriu si administrarea utilizatorilor si dispozitivelor.
 
 In configuratia Docker, aplicatia este compilata cu Vite, servita de Nginx si accesata prin Traefik la [http://localhost:8000](http://localhost:8000).
 
@@ -15,6 +15,7 @@ React 19, TypeScript 6, Vite 8, React Router 7, Material UI, CSS si fontul Manro
 | Login local, Google si logout | Da | Da |
 | Profil propriu: username, prenume, nume, email | Da | Da |
 | Lista, cautare, detalii si editare dispozitive proprii | Da | Da |
+| Istoric consum orar pentru un dispozitiv si o zi aleasa | Da | Da |
 | Lista si cautare in toate profilurile | Nu | Da |
 | Creare cont complet cu parola si rol | Nu | Da |
 | Editare si stergere profiluri | Nu | Da |
@@ -37,6 +38,7 @@ src/
     auth/                   # API auth, sesiune, validare, pagini si componente
     users/                  # API, tipuri, formulare, selector si pagini de utilizatori
     devices/                # API, tipuri, formulare, carduri, tabele si pagini
+    consumption/            # API, grafic orar si pagina istoricului de consum
   hooks/                    # Incarcare resurse si mutatii reutilizabile
   pages/                    # Pagina principala
   routes/                   # Rute publice, autentificate si administrative
@@ -58,6 +60,7 @@ In fiecare functionalitate, `pages` coordoneaza incarcarea datelor si actiunile,
 | `/devices` | Dispozitivele proprii | ADMIN, CLIENT |
 | `/devices/:deviceId` | Detalii dispozitiv propriu | ADMIN, CLIENT |
 | `/devices/:deviceId/edit` | Editare dispozitiv propriu | ADMIN, CLIENT |
+| `/consumption` | Consum orar pe dispozitiv si zi | ADMIN, CLIENT |
 | `/admin/users`, `/admin/users/new` | Lista si creare cont | ADMIN |
 | `/admin/users/:userId`, `/admin/users/:userId/edit` | Detalii si editare profil | ADMIN |
 | `/admin/devices`, `/admin/devices/new` | Lista completa si creare dispozitiv | ADMIN |
@@ -70,6 +73,9 @@ Protectiile de ruta adapteaza interfata rolului curent. Autorizarea efectiva est
 - `/api/auth`: login, register, sesiune, refresh, logout si crearea conturilor din admin.
 - `/api/users`: profil propriu si administrarea profilurilor.
 - `/api/devices`: dispozitive proprii, administrare si asocieri.
+- `/api/consumption/daily`: cele 24 de ore UTC ale zilei selectate, pentru un dispozitiv asociat contului.
+
+Pagina de consum incarca toate dispozitivele proprii, permite alegerea unuia si a unei zile din calendar, apoi afiseaza graficul, totalul inregistrat si valorile exacte. O ora fara masuratori apare separat de o valoare masurata de zero. Istoricul depinde de sincronizarea dispozitivului in monitoring-service si de masuratorile trimise de simulator.
 
 `httpClient.ts` trimite cookie-urile folosind `credentials: include`, gestioneaza timeout-ul si obtine token-ul CSRF pentru modificari. `authenticatedRequest.ts` poate face un refresh si o singura reincercare a cererii; refresh-urile simultane sunt reunite.
 
