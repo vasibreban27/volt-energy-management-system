@@ -2,11 +2,11 @@
 
 Microserviciul care administreaza profilurile utilizatorilor din Energy Management System. Pastreaza numele, username-ul, emailul si rolul, oferind operatii pentru administrator si pentru editarea profilului propriu.
 
-Credentialele sunt administrate separat de [auth-service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_authservice), iar dispozitivele de [device-service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_deviceservice).
+Credentialele sunt administrate separat de [auth-service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_authservice), iar dispozitivele de [device-service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_deviceservice). Schimbarile profilurilor sunt publicate prin `sync-rabbitmq` catre device-service.
 
 ## Tehnologii si organizare
 
-Java 21, Spring Boot 4.1.1, Maven Wrapper, Spring Security Resource Server, Spring Data JPA, PostgreSQL 17, Flyway, MapStruct, Lombok, OpenAPI/Swagger si Actuator.
+Java 21, Spring Boot 4.1.1, Maven Wrapper, Spring Security Resource Server, Spring Data JPA, PostgreSQL 17, Flyway, RabbitMQ, MapStruct, Lombok, OpenAPI/Swagger si Actuator.
 
 Codul se afla in `src/main/java/ro/utcn/ds/userservice`:
 
@@ -22,6 +22,10 @@ Codul se afla in `src/main/java/ro/utcn/ds/userservice`:
 | `exception`, `aspect` | Tratarea erorilor si jurnalizare |
 
 Migrarile sunt in `src/main/resources/db/migration`, iar testele in `src/test`.
+
+### Sincronizarea utilizatorilor
+
+Migrarea V3 creeaza un outbox tranzactional. Crearea, actualizarea si stergerea unui utilizator produc `USER_CREATED`, `USER_UPDATED`, respectiv `USER_DELETED`. Mesajele contin numai `eventId`, `eventType` si `userId`, fara date personale, si sunt publicate pe `sync.events` cu routing key `user.changed`. Evenimentele pentru profilurile existente sunt create la migrare. La cererea `user.snapshot.request` a device-service, user-service pune din nou in outbox lista curenta; astfel se poate reface proiectia dupa o repornire.
 
 ## Model si reguli
 
@@ -74,7 +78,7 @@ GET /api/users?page=0&size=20&sort=firstName,asc&search=ana
 
 Serviciul valideaza JWT-ul, emitentul, expirarea si autoritatea necesara. Browserul foloseste cookie-ul `access_token` si protectie CSRF la modificari; apelurile cu Bearer token folosesc autorizarea din header.
 
-Auth-service apeleaza acest serviciu pentru inregistrare, login, citirea profilului si verificarea rolului actual la gateway. Device-service verifica aici existenta utilizatorului inaintea unei asocieri, transmitand token-ul administratorului.
+Auth-service apeleaza acest serviciu pentru inregistrare, login, citirea profilului si verificarea rolului actual la gateway. Device-service primeste evenimentele profilurilor prin RabbitMQ; daca profilul nu este inca sincronizat, verifica existenta prin HTTP, transmitand token-ul administratorului.
 
 Stergerea completa este coordonata de auth-service: blocheaza contul, dezasociaza dispozitivele, apoi apeleaza stergerea idempotenta a profilului si elimina credentialele. Endpoint-ul local de stergere accepta numai SERVICE; administratorul foloseste `DELETE /api/auth/admin/users/{id}`. Un profil deja absent produce tot `204`, pentru reluarea sigura a cleanup-ului. Bazele nu sunt legate prin chei straine intre servicii. Un JWT vechi poate ramane valid la verificarea directa pana la expirare; gateway-ul verifica si starea curenta a contului.
 
@@ -96,13 +100,14 @@ Creati `.env` din `.env.example` doar la prima configurare si completati valoril
 | `USER_DB_VOLUME` | Volum extern persistent; exemplu `user-db-data` |
 | `JWT_SECRET`, `JWT_ISSUER` | Identice cu valorile din celelalte doua servicii |
 | `COOKIE_SECURE`, `CORS_ALLOWED_ORIGINS` | Cookie-uri si origini permise |
-| `SPRING_PROFILES_ACTIVE`, `APP_LOG_LEVEL`, `JAVA_TOOL_OPTIONS` | Profil, loguri si optiuni JVM |
+| `SPRING_PROFILES_ACTIVE`, `APP_LOG_LEVEL`, `JAVA_TOOL_OPTIONS` | Profil (`dev,messaging` in Docker), loguri si optiuni JVM |
+| `SYNC_RABBITMQ_HOST`, `SYNC_RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | Brokerul de sincronizare, cu aceleasi credentiale ca in `messaging/.env` |
 
 `POSTGRES_USER` trebuie sa corespunda lui `DB_USERNAME`, iar `POSTGRES_PASSWORD` lui `DB_PASSWORD`. In Docker, `DB_URL` foloseste `user-db:5432`, nu `localhost`.
 
 Compose-ul propriu porneste user-service si user-db. Reteaua `sd-proxy` si volumul extern trebuie sa existe; scriptul general le creeaza daca lipsesc. Datele existente sunt pastrate prin reutilizarea volumului.
 
-Pentru rulare din IDE configurati explicit variabilele si folositi PostgreSQL publicat pe `localhost:5434`. `.env` nu este importat automat de Spring Boot. Evitati pornirea simultana a unei instante IDE si a celei Docker pe acelasi port.
+Pentru rulare din IDE configurati explicit variabilele si folositi PostgreSQL publicat pe `localhost:5434`. Cu profilul `messaging`, brokerul de sincronizare este pe `localhost:5673`. `.env` nu este importat automat de Spring Boot. Evitati pornirea simultana a unei instante IDE si a celei Docker pe acelasi port.
 
 ## Documentatie si testare
 
