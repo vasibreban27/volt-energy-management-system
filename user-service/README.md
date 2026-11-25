@@ -98,14 +98,14 @@ Creati `.env` din `.env.example` doar la prima configurare si completati valoril
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conectarea aplicatiei la baza |
 | `DB_PORT`, `APP_PORT`, `SERVER_PORT` | Port publicat baza, port publicat serviciu si port intern |
 | `USER_DB_VOLUME` | Volum extern persistent; exemplu `user-db-data` |
-| `JWT_SECRET`, `JWT_ISSUER` | Identice cu valorile din celelalte doua servicii |
+| `JWT_SECRET`, `JWT_ISSUER` | Identice cu valorile din celelalte trei servicii backend |
 | `COOKIE_SECURE`, `CORS_ALLOWED_ORIGINS` | Cookie-uri si origini permise |
 | `SPRING_PROFILES_ACTIVE`, `APP_LOG_LEVEL`, `JAVA_TOOL_OPTIONS` | Profil (`dev,messaging` in Docker), loguri si optiuni JVM |
 | `SYNC_RABBITMQ_HOST`, `SYNC_RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | Brokerul de sincronizare, cu aceleasi credentiale ca in `messaging/.env` |
 
 `POSTGRES_USER` trebuie sa corespunda lui `DB_USERNAME`, iar `POSTGRES_PASSWORD` lui `DB_PASSWORD`. In Docker, `DB_URL` foloseste `user-db:5432`, nu `localhost`.
 
-Compose-ul propriu porneste user-service si user-db. Reteaua `sd-proxy` si volumul extern trebuie sa existe; scriptul general le creeaza daca lipsesc. Datele existente sunt pastrate prin reutilizarea volumului.
+Compose-ul propriu defineste user-service si user-db, dar user-service depinde si de `sync-rabbitmq` definit in `messaging/compose.yaml`. Porniti-l prin Compose-ul principal din `reverse-proxy`, care include brokerul. Reteaua `sd-proxy` si volumul extern sunt create de scriptul general daca lipsesc. Datele existente sunt pastrate prin reutilizarea volumului.
 
 Pentru rulare din IDE configurati explicit variabilele si folositi PostgreSQL publicat pe `localhost:5434`. Cu profilul `messaging`, brokerul de sincronizare este pe `localhost:5673`. `.env` nu este importat automat de Spring Boot. Evitati pornirea simultana a unei instante IDE si a celei Docker pe acelasi port.
 
