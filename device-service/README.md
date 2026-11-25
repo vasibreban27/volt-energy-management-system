@@ -77,6 +77,8 @@ Un client care cere lista pentru alt `userId` primeste `403`. Citirea sau editar
 
 ## Integrare si securitate
 
+Cu profilul `messaging`, migrarea V4 creeaza `device_sync_outbox`. Crearea, editarea, asocierea, dezasocierea si stergerea dispozitivelor produc evenimente `device.changed` pe exchange-ul `sync.events`. Monitoring-service si simulatorul primesc fiecare o copie in propria coada. La cererea `simulator.snapshot.request`, device-service pune din nou toate dispozitivele curente in outbox, astfel incat simulatorul poate reface lista dupa pornire.
+
 Serviciul valideaza semnatura JWT, emitentul, expirarea, tipul token-ului si rolul. `DeviceAccess` verifica proprietarul dispozitivului. Cererile browserului folosesc cookie-ul `access_token`, cu CSRF la modificari; apelurile Bearer explicite folosesc autorizarea din header.
 
 La asociere, `UserServiceClient` transmite token-ul administratorului catre user-service pentru a valida profilul. Un profil inexistent nu poate primi un dispozitiv. Indisponibilitatea user-service impiedica verificarea si este raportata ca eroare de dependenta.
@@ -107,7 +109,7 @@ Pasii initiali sunt in [README-ul general](https://gitlab.com/ds2026_30644_breba
 | `SPRING_PROFILES_ACTIVE`, `APP_ENVIRONMENT`, `APP_LOG_LEVEL` | Profil, mediu si loguri |
 | `SWAGGER_ENABLED`, `JAVA_TOOL_OPTIONS` | Documentatie API si optiuni JVM |
 
-Compose-ul propriu porneste device-service si device-db. Cu profilul `messaging`, serviciul consuma `USER_CREATED`, `USER_UPDATED` si `USER_DELETED` din `sync.device-service.users`, pastreaza utilizatorii activi in `known_users` si cere un snapshot complet la pornire. Un eveniment de stergere blocheaza noi asocieri si elibereaza dispozitivele existente. Daca un utilizator nu a ajuns inca prin RabbitMQ, asocierea foloseste verificarea HTTP existenta prin user-service. Reteaua externa `sd-proxy` si volumul configurat sunt pregatite de scriptul general.
+Compose-ul propriu defineste device-service si device-db, dar device-service depinde si de `sync-rabbitmq` definit in `messaging/compose.yaml`; porniti-l prin Compose-ul principal. Cu profilul `messaging`, serviciul consuma `USER_CREATED`, `USER_UPDATED` si `USER_DELETED` din `sync.device-service.users`, pastreaza utilizatorii activi in `known_users` si cere un snapshot complet la pornire. Un eveniment de stergere blocheaza noi asocieri si elibereaza dispozitivele existente. Daca un utilizator nu a ajuns inca prin RabbitMQ, asocierea foloseste verificarea HTTP existenta prin user-service. Reteaua externa `sd-proxy` si volumul configurat sunt pregatite de scriptul general.
 
 Pentru IDE, configurati explicit variabilele, `DB_URL` cu `localhost:5435` si `USER_SERVICE_URL=http://localhost:8081`. Spring Boot nu importa automat `.env`. Nu porniti doua instante pe acelasi port.
 
