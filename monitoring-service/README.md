@@ -15,7 +15,7 @@ O masuratoare reprezinta energia consumata in intervalul raportat, in kWh, nu va
 
 ## Configurare si pornire
 
-Sunt necesare Java 21, PostgreSQL 17, cele doua instante RabbitMQ si acelasi `JWT_SECRET`/`JWT_ISSUER` ca in `auth-service`. Pentru Docker, copiati fisierele `.env.example` in `.env` pentru `messaging` si `monitoring-service`. Completati parolele, copiati secretul JWT existent si puneti aceeasi parola RabbitMQ in `messaging`, `device-service` si `monitoring-service`. In `device-service/.env`, activati `SPRING_PROFILES_ACTIVE=dev,messaging` si setati `SYNC_RABBITMQ_HOST=sync-rabbitmq`, `SYNC_RABBITMQ_PORT=5672`. In `monitoring-service/.env`, folositi `SPRING_PROFILES_ACTIVE=dev,messaging`.
+Sunt necesare Java 21, PostgreSQL 17, cele doua instante RabbitMQ si acelasi `JWT_SECRET`/`JWT_ISSUER` ca in `auth-service`. Pentru Docker, copiati fisierele `.env.example` in `.env` pentru `messaging` si `monitoring-service`. Completati parolele, copiati secretul JWT existent si puneti aceeasi parola RabbitMQ in `messaging`, `user-service`, `device-service`, `monitoring-service` si `simulator`. In profilul activ al `device-service` si `monitoring-service` trebuie inclus `messaging` (de exemplu `prod,messaging`). Conexiunea interna la brokerul de sincronizare foloseste `SYNC_RABBITMQ_HOST=sync-rabbitmq`, `SYNC_RABBITMQ_PORT=5672`.
 
 Din `reverse-proxy`, `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1` construieste si porneste toate serviciile in acelasi proiect Compose, inclusiv cele doua broker-e, baza monitoring si simulatorul. `reverse-proxy/.env.example` include adresa interna `MONITORING_SERVICE_URL`. Pentru instalatii existente, Compose foloseste implicit `http://monitoring-service:8084`.
 
@@ -61,6 +61,6 @@ Erorile HTTP au acelasi format JSON ca in celelalte servicii (`timestamp`, `stat
 
 ## Verificari si limite
 
-`mvnw.cmd test` ruleaza testele unitare. Pentru un test complet este necesar Docker cu PostgreSQL si RabbitMQ. Verificati un dispozitiv sincronizat, publicati doua masuratori in aceeasi ora, republicati una si confirmati ca totalul creste o singura data. Testati apoi un client strain (`404`) si un administrator (`200`).
+`.\mvnw.cmd test` ruleaza testele unitare. Pentru un test complet este necesar Docker cu PostgreSQL si RabbitMQ. Verificati un dispozitiv sincronizat, publicati doua masuratori in aceeasi ora, republicati una si confirmati ca totalul creste o singura data. Testati apoi un client strain (`404`) si un administrator (`200`).
 
 Simulatorul de demonstratie este in directorul `simulator` si porneste din acelasi Compose principal. Nu exista inca alerte de depasire, recuperare automata a mesajelor din DLQ sau recalculare daca o masuratoare deja salvata este corectata ulterior cu acelasi timestamp. Orele sunt definite in UTC, inclusiv la trecerile la ora de vara.
