@@ -3,6 +3,9 @@
 /device-service/
 /frontend/
 /reverse-proxy/
+/monitoring-service/
+/simulator/
+/*.$*.dtmp
 
 .env
 .env.*

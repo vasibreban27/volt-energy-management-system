@@ -1,0 +1,66 @@
+services:
+
+  data-rabbitmq:
+    image: rabbitmq:4-management
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+
+    volumes:
+      - data-rabbitmq-volume:/var/lib/rabbitmq
+
+    networks:
+      - sd-proxy
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 20s
+      timeout: 30s
+      retries: 10
+      start_period: 60s
+
+
+  sync-rabbitmq:
+    image: rabbitmq:4-management
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+
+    volumes:
+      - sync-rabbitmq-volume:/var/lib/rabbitmq
+
+    networks:
+      - sd-proxy
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 20s
+      timeout: 30s
+      retries: 10
+      start_period: 60s
+
+
+volumes:
+  data-rabbitmq-volume:
+    external: true
+    name: messaging_data-rabbitmq-volume
+  sync-rabbitmq-volume:
+    external: true
+    name: messaging_sync-rabbitmq-volume
+
+
+networks:
+  sd-proxy:
+    external: true
