@@ -9,27 +9,30 @@ Acest repository este punctul de intrare pentru proiectul de Sisteme Distribuite
 | 1 | `auth-service` | Login local/Google, JWT si autorizare | [Auth service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_authservice) |
 | 1 | `user-service` | Profiluri si roluri; publica evenimente de utilizator pentru tema 2 | [User service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_userservice) |
 | 1 | `device-service` | Dispozitive si asocieri; consuma evenimente de utilizator si publica evenimente de dispozitiv | [Device service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_deviceservice) |
-| 1 si 2 | `frontend` | Interfata pentru utilizatori/admini si graficul orar de consum | [Frontend](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_frontend) |
-| 1 si 2 | `reverse-proxy` | Traefik, rute API si pornirea stack-ului Docker Compose | [Reverse proxy](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy) |
-| 2 | `monitoring-service` | Consuma mesaje RabbitMQ, stocheaza citiri si calculeaza consumul pe ore | [Monitoring service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_monitoringservice) |
-| 2 | `simulator` | Genereaza valori sintetice la intervale de 10 minute pentru dispozitivele active | [Simulator](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator) |
+| 1, 2 si 3 | `frontend` | Interfata, istoric de consum, alerte si chat de suport | [Frontend](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_frontend) |
+| 1, 2 si 3 | `reverse-proxy` | Traefik, rute API/WebSocket si pornirea stack-ului Docker Compose | [Reverse proxy](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy) |
+| 2 si 3 | `monitoring-service` | Consuma citiri, calculeaza consumul si publica alerte | [Monitoring service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_monitoringservice) |
+| 2 si 3 | `simulator` | Genereaza valori sintetice pentru dispozitivele active | [Simulator](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator) |
 | 2 | `messaging` | Configureaza brokerii RabbitMQ pentru sincronizare si masuratori | [Configuratie si cozi](messaging/README.md) |
+| 3 | `websocket-service` | Livreaza alertele si raspunsurile AI catre clientii conectati prin WebSocket | [WebSocket service](websocket-service/README.md) |
+| 3 | `customer-support-service` | Raspunsuri directe pentru 11 reguli si raspunsuri AI asincrone | [Customer support service](customer-support-service/README.md) |
+| 3 | `load-balancing-service` | Distribuie citirile dupa deviceId catre trei cozi monitoring | [Load balancing service](load-balancing-service/README.md) |
 
 Tema 2 extinde serviciile din tema 1. Modificarile pentru sincronizare sunt in `user-service` si `device-service`, iar pagina de istoric este in `frontend`; aceste componente nu sunt duplicate aici.
 
 ## Arhitectura
 
-Browserul trimite cererile prin Traefik catre frontend si API-uri. Fiecare microserviciu are propria baza PostgreSQL. `user-service` publica evenimente despre utilizatori, iar `device-service` le consuma si publica evenimente despre dispozitive pe brokerul de sincronizare. Simulatorul primeste lista dispozitivelor prin acelasi broker si trimite masuratori prin brokerul de date. `monitoring-service` consuma masuratorile, le insumeaza pe ore si ofera datele graficului prin `/api/consumption/daily`.
+Browserul trimite cererile prin Traefik catre frontend si API-uri. Fiecare microserviciu are propria baza PostgreSQL. `user-service` publica evenimente despre utilizatori, iar `device-service` le consuma si publica evenimente despre dispozitive pe brokerul de sincronizare. Cele trei simulatoare impart dispozitivele determinist si trimit masuratori in coada centrala. `load-balancing-service` repartizeaza citirile dupa `deviceId` catre trei cozi, fiecare consumata de o instanta monitoring. Instantele impart aceeasi baza si Traefik distribuie cererile HTTP catre ele. `customer-support-service` raspunde prin reguli sau AI si gestioneaza chatul client–admin prin WebSocket; `websocket-service` livreaza alertele si raspunsurile AI.
 
 ![Diagrama de deployment](deployment-diagram.drawio.png)
 
 [Deschide diagrama editabila in draw.io](deployment-diagram.drawio) · [Export PNG](deployment-diagram.drawio.png)
 
-Diagrama arata stack-ul complet al temei 2, cu 13 containere. Conexiunile dintre containere folosesc numele serviciilor Docker, nu IP-uri fixe. `8000:80` inseamna portul 8000 pe gazda si portul 80 in container.
+Diagrama prezinta stack-ul temei 2; configuratia Docker Compose din `reverse-proxy` include si serviciile temei 3. Conexiunile dintre containere folosesc numele serviciilor Docker, nu IP-uri fixe. `8000:80` inseamna portul 8000 pe gazda si portul 80 in container.
 
 ## Pornire locala
 
-Este necesar Docker Desktop cu Docker Compose care suporta `include`. Cloneaza cele sapte repository-uri ale aplicatiilor in interiorul acestui director, pastrand exact numele directoarelor din tabel; `messaging` se afla deja aici. De exemplu:
+Este necesar Docker Desktop cu Docker Compose care suporta `include`. Cloneaza cele sapte repository-uri existente ale aplicatiilor in interiorul acestui director, pastrand exact numele directoarelor din tabel; `messaging` se afla deja aici. Directoarele `customer-support-service`, `load-balancing-service` si `websocket-service` sunt necesare pentru tema 3; repository-urile lor separate vor fi publicate ulterior. De exemplu:
 
 ```powershell
 git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_authservice.git auth-service
@@ -41,7 +44,7 @@ git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasi
 git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator.git simulator
 ```
 
-La prima pornire, copiaza `.env.example` in `.env` in `auth-service`, `user-service`, `device-service`, `monitoring-service`, `simulator`, `messaging` si `reverse-proxy`. Completeaza parolele, foloseste acelasi `JWT_SECRET`/`JWT_ISSUER` in cele patru backend-uri si aceleasi credentiale RabbitMQ in `messaging`, `user-service`, `device-service`, `monitoring-service` si `simulator`. Fisierele `.env` sunt locale si nu se publica.
+La prima pornire, copiaza `.env.example` in `.env` in fiecare serviciu backend, in `simulator`, `messaging` si `reverse-proxy`. Completeaza parolele, foloseste acelasi `JWT_SECRET`/`JWT_ISSUER` in backend-uri si aceleasi credentiale RabbitMQ in serviciile care comunica prin broker. Configureaza `GEMINI_API_KEY` numai in `customer-support-service/.env`. Fisierele `.env` sunt locale si nu se publica.
 
 Din `reverse-proxy`:
 
