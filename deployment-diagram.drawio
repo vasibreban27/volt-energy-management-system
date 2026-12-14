@@ -505,9 +505,6 @@
         <mxCell id="t3-support-db-3" value="support_db" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;fontColor=#172B4D;rounded=1;arcSize=15;fontSize=13;align=center;fillColor=#FFFFFF;strokeColor=#7C6AB1;" vertex="1" parent="t3-support-db">
           <mxGeometry x="20" y="100" width="260" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="t3-flow1" value="data-rabbitmq / meter.readings.queue → load-balancing-service → 3 cozi ingest → monitoring-service, monitoring-2, monitoring-3" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#5B4B8A;spacing=0;" vertex="1" parent="1">
-          <mxGeometry x="390" y="2050" width="1480" height="36" as="geometry" />
-        </mxCell>
         <mxCell id="t3-flow2" value="Cele 3 instante monitoring folosesc monitoring-db. Alertele si raspunsurile AI trec prin data-rabbitmq catre websocket-service." style="html=1;whiteSpace=wrap;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#5B4B8A;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="390" y="2295" width="1480" height="36" as="geometry" />
         </mxCell>
@@ -518,6 +515,36 @@
           <mxGeometry x="390" y="2365" width="1480" height="36" as="geometry" />
         </mxCell>
         <mxCell id="t3-support-jdbc" value="" style="endArrow=block;html=1;rounded=1;strokeColor=#3569C5;strokeWidth=2;" edge="1" parent="1" source="t3-support" target="t3-support-db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3-sim2-balancer" value="" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;rounded=0;strokeColor=#D97706;strokeWidth=2;" edge="1" parent="1" source="t3-simulator-2" target="t3-load-balancer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3-sim3-balancer" value="" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;rounded=0;strokeColor=#D97706;strokeWidth=2;" edge="1" parent="1" source="t3-simulator-3" target="t3-load-balancer">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="950" y="2067" />
+              <mxPoint x="680" y="2067" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3-balancer-monitor2" value="" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;rounded=0;strokeColor=#8060BF;strokeWidth=2;" edge="1" parent="1" source="t3-load-balancer" target="t3-monitoring-2">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="650" y="2040" />
+              <mxPoint x="1330" y="2040" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3-balancer-monitor3" value="" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;rounded=0;strokeColor=#8060BF;strokeWidth=2;" edge="1" parent="1" source="t3-load-balancer" target="t3-monitoring-3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="710" y="2055" />
+              <mxPoint x="1710" y="2055" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3-support-websocket" value="" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;rounded=0;strokeColor=#3569C5;strokeWidth=2;" edge="1" parent="1" source="t3-support" target="t3-websocket">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
