@@ -2,5 +2,6 @@
 .env.*
 !.env.example
 backups/
+target/
 __pycache__/
 *.log
