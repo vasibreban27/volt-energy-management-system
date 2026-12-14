@@ -5,6 +5,9 @@
 /reverse-proxy/
 /monitoring-service/
 /simulator/
+/load-balancing-service/
+/customer-support-service/
+/websocket-service/
 /*.$*.dtmp
 
 .env
