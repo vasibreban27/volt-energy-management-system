@@ -17,6 +17,7 @@ palette = {
     "service": ("#ecfdf5", "#059669"),
     "database": ("#eff6ff", "#2563eb"),
     "broker": ("#fff7ed", "#ea580c"),
+    "syncbroker": ("#f0fdfa", "#0f766e"),
     "simulator": ("#fef3c7", "#d97706"),
     "monitor": ("#f5f3ff", "#7c3aed"),
 }
@@ -52,7 +53,7 @@ for id, title, x in [
     ("devicedb", "device-db", 1140), ("supportdb", "support-db", 1660),
 ]: card(id, title, "PostgreSQL 17 / volume persistent", x, 725, kind="database")
 
-card("sync", "sync-rabbitmq", "evenimente user/device", 100, 1020, kind="broker")
+card("sync", "sync-rabbitmq", "evenimente user/device", 100, 1020, kind="syncbroker")
 card("data", "data-rabbitmq", "citiri, alerte, suport", 620, 1020, kind="broker")
 card("balancer", "load-balancing-service", "deviceId → coada 1 / 2 / 3", 1140, 1020, kind="broker")
 for id, title, x in [("sim1", "simulator", 100), ("sim2", "simulator-2", 490), ("sim3", "simulator-3", 880)]:
@@ -75,10 +76,18 @@ edge("gemini-support", "gemini", "support", [(2360,275),(2360,350),(1840,350),(1
 
 for a,b,x in [("auth","authdb",280),("user","userdb",800),("device","devicedb",1320),("support","supportdb",1840)]:
     edge(a+"-db",a,b,[(x,575),(x,725)],"#2563eb")
-edge("support-websocket","support","websocket",[(2020,535),(2180,535)],"#7c3aed","via RabbitMQ",2030,505)
+edge("user-sync","user","sync",[(980,525),(1050,525),(1050,895),(280,895),(280,1020)],"#0f766e")
+edge("device-sync","device","sync",[(1500,525),(1560,525),(1560,910),(310,910),(310,1020)],"#0f766e")
+edge("sync-device","sync","device",[(460,1060),(500,1060),(500,930),(1530,930),(1530,525),(1500,525)],"#0f766e")
+edge("support-data","support","data",[(2020,520),(2080,520),(2080,880),(800,880),(800,1020)],"#ea580c")
+edge("data-websocket","data","websocket",[(980,1050),(1020,1050),(1020,945),(2600,945),(2600,525),(2540,525)],"#ea580c")
 
 # Measurement ingestion and the stable 1:3 partitioning.
-edge("sync-sim","sync","sim1",[(280,1120),(280,1270)],"#ea580c")
+edge("sync-sim","sync","sim1",[(280,1120),(280,1270)],"#0f766e")
+edge("sync-sim2","sync","sim2",[(300,1120),(300,1160),(655,1160),(655,1270)],"#0f766e")
+edge("sync-sim3","sync","sim3",[(320,1120),(320,1145),(1045,1145),(1045,1270)],"#0f766e")
+for id,x in [("mon1",1530),("mon2",1950),("mon3",2370)]:
+    edge("sync-"+id,"sync",id,[(460,1085),(470,1085),(470,1215),(x,1215),(x,1270)],"#0f766e")
 for id,x in [("sim1",265),("sim2",655),("sim3",1045)]:
     edge(id+"-data",id,"data",[(x,1270),(x,1190),(800,1190),(800,1120)],"#d97706")
 edge("data-balancer","data","balancer",[(980,1070),(1140,1070)],"#ea580c")
@@ -86,6 +95,7 @@ for id,x in [("mon1",1530),("mon2",1950),("mon3",2370)]:
     edge("balancer-"+id,"balancer",id,[(1320,1120),(1320,1190),(x,1190),(x,1270)],"#7c3aed")
 for id,x in [("mon1",1530),("mon2",1950),("mon3",2370)]:
     edge(id+"-db",id,"monitoringdb",[(x,1370),(x,1450),(1950,1450),(1950,1530)],"#2563eb")
+edge("monitor-alerts","mon3","data",[(2550,1320),(2620,1320),(2620,960),(800,960),(800,1020)],"#ea580c")
 
 note("title", "Energy Management System", 76, 35, 38, "#0f172a", True)
 note("sub", "Deployment tema 3 · Docker Compose energy-management-app · 21 containere", 78, 89, 21)
@@ -94,8 +104,10 @@ note("service-title", "SERVICII HTTP SI WEBSOCKET · reteaua sd-proxy", 80, 430,
 note("db-title", "PERSISTENTA", 80, 680, 18, "#1d4ed8", True)
 note("pipeline-title", "MESAGERIE SI LOAD BALANCING", 80, 970, 18, "#c2410c", True)
 note("pipeline-detail", "simulatoare ×3 → data-rabbitmq → load-balancing-service → trei cozi ingest → monitoring ×3", 80, 1655, 18, "#92400e")
+note("sync-detail", "sync-rabbitmq: user-service → device-service; evenimentele de dispozitiv ajung la simulatoare si monitoring", 80, 1680, 17, "#92400e")
 note("monitor-title", "TREI REPLICI MONITORING · o singura baza de date", 1350, 1230, 18, "#6d28d9", True)
-note("footer", "Alerte: monitoring → data-rabbitmq → websocket-service → browser    ·    Suport AI: customer-support-service → data-rabbitmq → websocket-service", 80, 1705, 18)
+note("alerts-route", "alerte monitoring ×3", 1820, 966, 16, "#c2410c")
+note("footer", "Alerte: monitoring → data-rabbitmq → websocket-service → browser    ·    Suport AI: customer-support-service → data-rabbitmq → websocket-service", 80, 1720, 17)
 
 assert len(cards) - 3 == 21  # Browser, Google and Gemini are external to Docker.
 
