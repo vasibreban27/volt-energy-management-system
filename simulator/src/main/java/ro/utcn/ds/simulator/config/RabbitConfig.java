@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import ro.utcn.ds.simulator.device.SimulatorPartition;
 
 @Configuration(proxyBeanMethods = false)
 @EnableRabbit
@@ -79,10 +80,11 @@ public class RabbitConfig {
     }
 
     @Bean
-    SmartInitializingSingleton declareDeviceQueue(RabbitAdmin syncRabbitAdmin) {
+    SmartInitializingSingleton declareDeviceQueue(RabbitAdmin syncRabbitAdmin,
+                                                   SimulatorPartition partition) {
         return () -> {
             TopicExchange exchange = new TopicExchange("sync.events", true, false);
-            Queue queue = QueueBuilder.durable("sync.simulator.devices").build();
+            Queue queue = QueueBuilder.durable(partition.queueName()).build();
             syncRabbitAdmin.declareExchange(exchange);
             syncRabbitAdmin.declareQueue(queue);
             syncRabbitAdmin.declareBinding(BindingBuilder.bind(queue).to(exchange).with("device.*"));

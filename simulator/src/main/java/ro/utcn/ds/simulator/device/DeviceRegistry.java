@@ -8,20 +8,29 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 public class DeviceRegistry {
-    private record State(long eventId, boolean active) {}
+    public record ActiveDevice(UUID id, String name) {}
+    private record State(long eventId, boolean active, String name) {}
 
     private final ConcurrentHashMap<UUID, State> devices = new ConcurrentHashMap<>();
 
     public void apply(UUID deviceId, long eventId, boolean active) {
+        apply(deviceId, eventId, active, null);
+    }
+
+    public void apply(UUID deviceId, long eventId, boolean active, String name) {
         devices.compute(deviceId, (id, current) ->
                 current != null && current.eventId() > eventId
-                        ? current : new State(eventId, active));
+                        ? current : new State(eventId, active, name));
+    }
+
+    public List<ActiveDevice> activeDevices() {
+        return devices.entrySet().stream()
+                .filter(entry -> entry.getValue().active())
+                .map(entry -> new ActiveDevice(entry.getKey(), entry.getValue().name()))
+                .toList();
     }
 
     public List<UUID> activeIds() {
-        return devices.entrySet().stream()
-                .filter(entry -> entry.getValue().active())
-                .map(java.util.Map.Entry::getKey)
-                .toList();
+        return activeDevices().stream().map(ActiveDevice::id).toList();
     }
 }

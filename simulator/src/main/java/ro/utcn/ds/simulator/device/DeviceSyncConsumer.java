@@ -20,7 +20,7 @@ public class DeviceSyncConsumer {
         this.mapper = mapper;
     }
 
-    @RabbitListener(queues = "sync.simulator.devices", containerFactory = "syncRabbitListenerContainerFactory")
+    @RabbitListener(queues = "#{@simulatorPartition.queueName()}", containerFactory = "syncRabbitListenerContainerFactory")
     public void onMessage(String json) {
         JsonNode node = mapper.readTree(json);
         String action = node.get("eventType").asText();
@@ -30,7 +30,8 @@ public class DeviceSyncConsumer {
         UUID id = UUID.fromString(node.get("deviceId").asText());
         long eventId = node.hasNonNull("eventId") ? node.get("eventId").asLong() : 0;
         boolean active = !"DEVICE_DELETED".equals(action);
-        registry.apply(id, eventId, active);
+        registry.apply(id, eventId, active,
+                node.hasNonNull("name") ? node.get("name").asText() : null);
         log.debug("Device {} active={} eventId={}", id, active, eventId);
     }
 }

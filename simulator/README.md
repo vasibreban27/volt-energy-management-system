@@ -23,7 +23,7 @@ Simulatorul nu acceseaza baza de date sau API-ul `device-service`. Ambele folose
 
 1. La pornire, simulatorul publica o cerere pe `sync.events` cu routing key `simulator.snapshot.request`.
 2. `device-service` pune in outbox evenimente pentru toate dispozitivele curente si le publica pe `sync.events` cu routing key `device.changed`.
-3. Simulatorul consuma evenimentele din coada sa `sync.simulator.devices`, apoi tine in memorie UUID-urile active. Primeste si modificarile ulterioare: dispozitive noi, modificate sau sterse.
+3. Simulatorul consuma evenimentele din coada sa `sync.simulator.devices` (sau `sync.simulator.devices.<index>` cand ruleaza mai multe instante), apoi tine in memorie UUID-urile, numele si starea dispozitivelor. Primeste si modificarile ulterioare: dispozitive noi, modificate sau sterse.
 
 Sunt incluse si dispozitivele momentan neasociate unui utilizator. Dupa o repornire, cererea de la pasul 1 reface lista, chiar daca simulatorul a ratat evenimente in timpul opririi.
 
@@ -31,8 +31,9 @@ Masuratorile merg prin celalalt broker, `data-rabbitmq`, pe exchange-ul `meter.r
 
 | Variabila | Rol | Valoare implicita |
 | --- | --- | --- |
-| `SAMPLE_INTERVAL` | Intervalul dintre masuratori | `10m` |
+| `SAMPLE_INTERVAL` | Intervalul dintre masuratori; minimum 1s si divizor exact al unei ore | `10m` |
 | `SIMULATOR_TIME_ZONE` | Fusul orar folosit pentru profilul zi/noapte | `Europe/Bucharest` |
+| `SIMULATOR_INSTANCE_INDEX`, `SIMULATOR_INSTANCE_COUNT` | Partitia detinuta de instanta; indexul este intre 0 si count - 1 | `0`, respectiv `1` |
 | `DATA_RABBITMQ_HOST`, `DATA_RABBITMQ_PORT` | Brokerul masuratorilor | `data-rabbitmq:5672` in Docker |
 | `SYNC_RABBITMQ_HOST`, `SYNC_RABBITMQ_PORT` | Brokerul evenimentelor de dispozitiv | `sync-rabbitmq:5672` in Docker |
 | `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | Credentialele comune ale brokerilor | aceleasi ca in `messaging/.env` |
@@ -41,9 +42,13 @@ Conexiunile sunt definite in `src/main/java/ro/utcn/ds/simulator/config/RabbitCo
 
 ## Generarea valorilor
 
-Spring ruleaza un singur thread de scheduling (`measurement-generator-*`), configurat in `src/main/resources/application.yaml`. Metoda `publishForActiveDevices` din `generator/MeasurementGenerator.java` incepe la 5 secunde dupa pornire, apoi ruleaza cu `fixedDelay` de 10 minute dupa terminarea fiecarei executii. Daca lista de dispozitive nu a sosit inca, prima executie nu trimite nimic; urmatoarea incearca din nou. Generatorul parcurge toate UUID-urile active si trimite o masuratoare pentru fiecare. La prima masuratoare a unui dispozitiv alege aleatoriu o putere de baza intre 0,4 si 1,2 kW, pe care o pastreaza cat timp dispozitivul este activ. Aplica un profil simplu dupa ora locala: consum redus intre 00:00 si 05:59, normal ziua, mai mare intre 17:00 si 22:59, plus o fluctuatie aleatoare de +/-5%. Energia trimisa este puterea rezultata inmultita cu durata intervalului in ore, in kWh.
+Spring ruleaza un singur thread de scheduling (`measurement-generator-*`), configurat in `src/main/resources/application.yaml`. Metoda `publishForActiveDevices` incepe la 5 secunde dupa pornire, apoi ruleaza cu `fixedDelay` egal cu `SAMPLE_INTERVAL`. Daca lista de dispozitive nu a sosit inca, urmatoarea executie incearca din nou. Fiecare citire reprezinta energia pentru un interval, in kWh, calculata din puterea in kW inmultita cu durata intervalului in ore. `maxConsumption` din device-service trebuie interpretat ca prag de energie in kWh pentru o ora; comparatia si alerta vor fi implementate in monitoring.
 
-Timestamp-ul vine din ceasul sistemului si este trimis ca numar de milisecunde Unix. Daca publicarea esueaza, acelasi mesaj este reincercat la urmatorul interval. `monitoring-service` insumeaza valorile primite pe ore. Pentru o demonstratie rapida puteti micsora `SAMPLE_INTERVAL`, iar energia per mesaj se recalculeaza pentru noul interval.
+Profilul depinde de numele dispozitivului: frigiderul alterneaza compresorul activ/inactiv, masina de spalat are un ciclu seara, iar alte dispozitive au o sarcina generala cu profil zi/noapte. Factorul individual si fluctuatiile pe interval sunt derivate determinist din UUID si interval. Astfel, seriile aparatelor au comportamente diferite, iar reluarea aceleiasi citiri produce exact aceeasi valoare. Valorile individuale se pot repeta in mod firesc; nu este impusa unicitatea numerica artificiala.
+
+Timestamp-ul este inceputul intervalului aliniat la ceasul Unix, trimis ca numar de milisecunde. Nu se publica de doua ori acelasi interval in aceeasi rulare. Daca publicarea esueaza, acelasi mesaj este reincercat; dupa repornire, aceeasi pereche dispozitiv/interval are aceeasi valoare si monitoring o deduplica. Pentru o demonstratie rapida puteti micsora `SAMPLE_INTERVAL`, iar energia per mesaj se recalculeaza pentru noul interval. Logul de publicare arata UUID-ul, profilul, timestamp-ul, energia si instanta.
+
+Pentru mai multe instante, porniti cate un proces cu acelasi `SIMULATOR_INSTANCE_COUNT` si indexuri distincte `0..count-1`. Fiecare instanta declara propria coada de sincronizare, primeste toate evenimentele despre dispozitive si publica doar pentru UUID-urile la care `floorMod(UUID.hashCode(), count) == index`. Configurati simultan toate instantele; schimbarea lui `count` necesita actualizarea coordonata a tuturor si poate schimba apartenenta dispozitivelor. Configuratia Compose/Swarm pentru replici va fi adaugata in etapa de deployment.
 
 Exemplu de mesaj:
 

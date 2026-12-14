@@ -12,6 +12,9 @@ spring:
 simulator:
   interval: ${SAMPLE_INTERVAL:10m}
   zone: ${SIMULATOR_TIME_ZONE:Europe/Bucharest}
+  instance:
+    index: ${SIMULATOR_INSTANCE_INDEX:0}
+    count: ${SIMULATOR_INSTANCE_COUNT:1}
   broker:
     data:
       host: ${DATA_RABBITMQ_HOST:localhost}
