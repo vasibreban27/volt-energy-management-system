@@ -28,7 +28,7 @@ Browserul trimite cererile prin Traefik catre frontend si API-uri. Fiecare micro
 
 [Deschide diagrama editabila in draw.io](deployment-diagram.drawio) · [Export PNG](deployment-diagram.drawio.png)
 
-Diagrama prezinta stack-ul temei 2; configuratia Docker Compose din `reverse-proxy` include si serviciile temei 3. Conexiunile dintre containere folosesc numele serviciilor Docker, nu IP-uri fixe. `8000:80` inseamna portul 8000 pe gazda si portul 80 in container.
+Diagrama prezinta stack-ul temei 3, cu 21 de containere: trei simulatoare, trei replici monitoring, serviciul de load balancing, serviciul WebSocket, serviciul de suport, cinci baze PostgreSQL si doi brokeri RabbitMQ, alaturi de celelalte servicii. Replicile monitoring folosesc aceeasi baza de date. Conexiunile dintre containere folosesc numele serviciilor Docker, nu IP-uri fixe. `8000:80` inseamna portul 8000 pe gazda si portul 80 in container.
 
 ## Pornire locala
 
