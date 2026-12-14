@@ -14,9 +14,9 @@ Acest repository este punctul de intrare pentru proiectul de Sisteme Distribuite
 | 2 si 3 | `monitoring-service` | Consuma citiri, calculeaza consumul si publica alerte | [Monitoring service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_monitoringservice) |
 | 2 si 3 | `simulator` | Genereaza valori sintetice pentru dispozitivele active | [Simulator](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator) |
 | 2 | `messaging` | Configureaza brokerii RabbitMQ pentru sincronizare si masuratori | [Configuratie si cozi](messaging/README.md) |
-| 3 | `websocket-service` | Livreaza alertele si raspunsurile AI catre clientii conectati prin WebSocket | [WebSocket service](websocket-service/README.md) |
-| 3 | `customer-support-service` | Raspunsuri directe pentru 11 reguli si raspunsuri AI asincrone | [Customer support service](customer-support-service/README.md) |
-| 3 | `load-balancing-service` | Distribuie citirile dupa deviceId catre trei cozi monitoring | [Load balancing service](load-balancing-service/README.md) |
+| 3 | `websocket-service` | Livreaza alertele si raspunsurile AI catre clientii conectati prin WebSocket | [WebSocket service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_websocketservice) |
+| 3 | `customer-support-service` | Raspunsuri directe pentru 11 reguli si raspunsuri AI asincrone | [Customer support service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_customersupportservice) |
+| 3 | `load-balancing-service` | Distribuie citirile dupa deviceId catre trei cozi monitoring | [Load balancing service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_loadbalancingservice) |
 
 Tema 2 extinde serviciile din tema 1. Modificarile pentru sincronizare sunt in `user-service` si `device-service`, iar pagina de istoric este in `frontend`; aceste componente nu sunt duplicate aici.
 
@@ -32,7 +32,7 @@ Diagrama prezinta stack-ul temei 2; configuratia Docker Compose din `reverse-pro
 
 ## Pornire locala
 
-Este necesar Docker Desktop cu Docker Compose care suporta `include`. Cloneaza cele sapte repository-uri existente ale aplicatiilor in interiorul acestui director, pastrand exact numele directoarelor din tabel; `messaging` se afla deja aici. Directoarele `customer-support-service`, `load-balancing-service` si `websocket-service` sunt necesare pentru tema 3; repository-urile lor separate vor fi publicate ulterior. De exemplu:
+Este necesar Docker Desktop cu Docker Compose care suporta `include`. Cloneaza cele zece repository-uri ale aplicatiilor in interiorul acestui director, pastrand exact numele directoarelor din tabel; `messaging` se afla deja aici. De exemplu:
 
 ```powershell
 git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_authservice.git auth-service
@@ -42,6 +42,9 @@ git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasi
 git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy.git reverse-proxy
 git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_monitoringservice.git monitoring-service
 git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator.git simulator
+git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_loadbalancingservice.git load-balancing-service
+git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_customersupportservice.git customer-support-service
+git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_websocketservice.git websocket-service
 ```
 
 La prima pornire, copiaza `.env.example` in `.env` in fiecare serviciu backend, in `simulator`, `messaging` si `reverse-proxy`. Completeaza parolele, foloseste acelasi `JWT_SECRET`/`JWT_ISSUER` in backend-uri si aceleasi credentiale RabbitMQ in serviciile care comunica prin broker. Configureaza `GEMINI_API_KEY` numai in `customer-support-service/.env`. Fisierele `.env` sunt locale si nu se publica.
