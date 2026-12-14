@@ -3,6 +3,7 @@ package ro.utcn.ds.monitoringservice;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -30,8 +31,9 @@ class ConsumptionServiceImplTest {
     private final MonitoredDeviceRepository devices = mock(MonitoredDeviceRepository.class);
     private final HourlyConsumptionRepository hours = mock(HourlyConsumptionRepository.class);
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ConsumptionServiceImpl service = new ConsumptionServiceImpl(devices, hours, jdbc,
-            new MonitoringAccess());
+            new MonitoringAccess(), events);
 
     @AfterEach
     void clearSecurityContext() {
@@ -50,6 +52,33 @@ class ConsumptionServiceImplTest {
                 new BigDecimal("0.45")));
 
         verify(jdbc, times(1)).update(anyString(), any(Object[].class));
+    }
+
+    @Test
+    void createsExactlyOneAlertWhenHourlyTotalCrossesThreshold() {
+        UUID id = UUID.randomUUID();
+        MonitoredDevice device = new MonitoredDevice();
+        device.setId(id);
+        device.setUserId(UUID.randomUUID());
+        device.setMaxConsumption(new BigDecimal("0.50"));
+        when(devices.findById(id)).thenReturn(Optional.of(device));
+        when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
+        when(jdbc.queryForObject(anyString(), eq(BigDecimal.class), any(Object[].class)))
+                .thenReturn(new BigDecimal("0.10"), new BigDecimal("0.30"), new BigDecimal("0.60"));
+
+        Instant start = Instant.parse("2026-11-21T10:00:00Z");
+        service.ingest(new EnergyMeasurementMessage(start, id, new BigDecimal("0.10")));
+        service.ingest(new EnergyMeasurementMessage(start.plusSeconds(600), id, new BigDecimal("0.20")));
+        service.ingest(new EnergyMeasurementMessage(start.plusSeconds(1200), id, new BigDecimal("0.30")));
+
+        var alertArgs = org.mockito.ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc, times(1)).update(contains("INSERT INTO overconsumption_alerts"), alertArgs.capture());
+        Object[] values = alertArgs.getValue();
+        assertEquals(id, values[1]);
+        assertEquals(device.getUserId(), values[2]);
+        assertEquals(new BigDecimal("0.60"), values[4]);
+        assertEquals(new BigDecimal("0.50"), values[5]);
+        verify(events, times(1)).publishEvent(any(ro.utcn.ds.monitoringservice.messaging.publisher.AlertCreated.class));
     }
 
     @Test

@@ -6,6 +6,7 @@ import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,7 +26,10 @@ public class RabbitMQConfig {
             @Value("${app.brokers.data.port}") int port,
             @Value("${app.brokers.username}") String user,
             @Value("${app.brokers.password}") String pass) {
-        return connect(host, port, user, pass);
+        CachingConnectionFactory factory = connect(host, port, user, pass);
+        factory.setPublisherConfirmType(CachingConnectionFactory.ConfirmType.CORRELATED);
+        factory.setPublisherReturns(true);
+        return factory;
     }
     @Bean("syncConnectionFactory")
     ConnectionFactory syncConnectionFactory(
@@ -35,11 +39,17 @@ public class RabbitMQConfig {
             @Value("${app.brokers.password}") String pass) {
         return connect(host, port, user, pass);
     }
-    private ConnectionFactory connect(String host, int port, String user, String pass) {
+    private CachingConnectionFactory connect(String host, int port, String user, String pass) {
         CachingConnectionFactory factory = new CachingConnectionFactory(host, port);
         factory.setUsername(user);
         factory.setPassword(pass);
         return factory;
+    }
+    @Bean("alertRabbitTemplate")
+    RabbitTemplate alertRabbitTemplate(@Qualifier("dataConnectionFactory") ConnectionFactory connection) {
+        RabbitTemplate template = new RabbitTemplate(connection);
+        template.setMandatory(true);
+        return template;
     }
     @Bean("dataRabbitListenerContainerFactory")
     SimpleRabbitListenerContainerFactory dataListener(@Qualifier("dataConnectionFactory") ConnectionFactory connection) {
@@ -84,6 +94,7 @@ public class RabbitMQConfig {
             dataAdmin.declareBinding(BindingBuilder.bind(readingsDlq).to(readingsDlx).with("dead"));
             dataAdmin.declareQueue(readingQueue);
             dataAdmin.declareBinding(BindingBuilder.bind(readingQueue).to(readingExchange).with("meter.readings"));
+            dataAdmin.declareExchange(new DirectExchange("alerts.exchange", true, false));
 
             TopicExchange syncExchange = new TopicExchange("sync.events", true, false);
             DirectExchange syncDlx = new DirectExchange("sync.events.dlx", true, false);

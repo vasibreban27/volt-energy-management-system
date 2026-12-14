@@ -2,6 +2,7 @@ package ro.utcn.ds.monitoringservice.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import ro.utcn.ds.monitoringservice.repository.HourlyConsumptionRepository;
 import ro.utcn.ds.monitoringservice.repository.MonitoredDeviceRepository;
 import ro.utcn.ds.monitoringservice.security.MonitoringAccess;
 import ro.utcn.ds.monitoringservice.service.ConsumptionService;
+import ro.utcn.ds.monitoringservice.messaging.publisher.AlertCreated;
 import java.math.BigDecimal;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
@@ -28,6 +30,7 @@ public class ConsumptionServiceImpl implements ConsumptionService {
     private final HourlyConsumptionRepository hours;
     private final JdbcTemplate jdbc;
     private final MonitoringAccess access;
+    private final ApplicationEventPublisher events;
 
     @Override
     @Transactional
@@ -60,6 +63,24 @@ public class ConsumptionServiceImpl implements ConsumptionService {
                 DO UPDATE SET energy_kwh = hourly_consumption.energy_kwh + EXCLUDED.energy_kwh
                 """, UUID.randomUUID(), device.getId(),
                 java.sql.Timestamp.from(hourStart), message.measurementValue());
+
+        BigDecimal total = jdbc.queryForObject("""
+                SELECT energy_kwh FROM hourly_consumption
+                WHERE device_id = ? AND hour_start = ?
+                """, BigDecimal.class, device.getId(), java.sql.Timestamp.from(hourStart));
+        if (total != null && device.getUserId() != null && device.getMaxConsumption() != null
+                && total.compareTo(device.getMaxConsumption()) > 0) {
+            // The unique key permits only the first crossing to create an alert.
+            // The publisher reads this row after the measurement transaction commits.
+            int alertInserted = jdbc.update("""
+                    INSERT INTO overconsumption_alerts
+                        (id, device_id, user_id, hour_start, energy_kwh, threshold_kwh)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (device_id, hour_start) DO NOTHING
+                    """, UUID.randomUUID(), device.getId(), device.getUserId(),
+                    java.sql.Timestamp.from(hourStart), total, device.getMaxConsumption());
+            if (alertInserted == 1) events.publishEvent(new AlertCreated(device.getId(), hourStart));
+        }
     }
 
     @Override

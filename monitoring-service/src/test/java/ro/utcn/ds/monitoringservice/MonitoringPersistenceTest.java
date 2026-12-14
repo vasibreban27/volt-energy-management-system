@@ -30,6 +30,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -80,6 +81,36 @@ class MonitoringPersistenceTest {
                 UUID.class, id));
         assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM energy_readings WHERE device_id = ?",
                 Integer.class, id));
+    }
+
+    @Test
+    void thresholdCrossingCreatesOneDurableAlertWithExactHourlyTotal() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID owner = UUID.randomUUID();
+        service.synchronizeDevice(new DeviceSyncEvent("DEVICE_CREATED", id, "Meter",
+                new BigDecimal("0.50"), owner, 1L));
+        Instant first = Instant.parse("2026-11-21T10:00:00Z");
+        service.ingest(new EnergyMeasurementMessage(first, id, new BigDecimal("0.10")));
+        service.ingest(new EnergyMeasurementMessage(first.plusSeconds(600), id, new BigDecimal("0.20")));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM overconsumption_alerts WHERE device_id = ?",
+                Integer.class, id));
+        service.ingest(new EnergyMeasurementMessage(first.plusSeconds(1200), id, new BigDecimal("0.30")));
+        service.ingest(new EnergyMeasurementMessage(first.plusSeconds(1200), id, new BigDecimal("0.30")));
+        assertEquals(0, new BigDecimal("0.60").compareTo(jdbc.queryForObject("""
+                SELECT energy_kwh FROM hourly_consumption WHERE device_id = ? AND hour_start = ?
+                """, BigDecimal.class, id, java.sql.Timestamp.from(first))));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM overconsumption_alerts WHERE device_id = ?",
+                Integer.class, id));
+        assertEquals(0, new BigDecimal("0.60").compareTo(jdbc.queryForObject("""
+                SELECT energy_kwh FROM overconsumption_alerts WHERE device_id = ?
+                """, BigDecimal.class, id)));
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                owner.toString(), "", List.of(new SimpleGrantedAuthority("ROLE_CLIENT"))));
+        mvc.perform(get("/api/consumption/alerts"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Monitoring-Replica", "monitoring-1"))
+                .andExpect(jsonPath("$[0].deviceId").value(id.toString()))
+                .andExpect(jsonPath("$[0].energyKwh").value(0.60));
     }
 
     @Test

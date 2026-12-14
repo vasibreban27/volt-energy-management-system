@@ -1,5 +1,8 @@
 # Monitoring service
 
+Pentru tema 3, trei servicii `monitoring-service`, `monitoring-2` si `monitoring-3` folosesc aceeasi imagine si aceeasi baza PostgreSQL. Fiecare consuma propria coada configurata prin `INGEST_QUEUE` (`ingest.monitoring.1/2/3`). `load-balancing-service` citeste coada centrala si repartizeaza stabil citirile dupa `device_id`. Traefik distribuie separat cererile HTTP catre cele trei instante. Sumele orare si alertele raman persistente si idempotente in baza comuna.
+Raspunsurile HTTP includ `X-Monitoring-Replica`, astfel incat se poate demonstra distributia facand cereri repetate prin Traefik.
+
 Microserviciul primeste masuratori de energie prin RabbitMQ, le salveaza in PostgreSQL si ofera consumul orar al unui dispozitiv pentru o zi. Pastreaza propria baza de date. Nu citeste baza `device-service`.
 
 Acest repository se cloneaza local langa [simulator](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator), `messaging`, `device-service` si `reverse-proxy`, deoarece Compose-ul principal foloseste cai relative catre aceste directoare.
@@ -13,7 +16,7 @@ Acest repository se cloneaza local langa [simulator](https://gitlab.com/ds2026_3
 5. Fiecare masuratoare este inserata o singura data, dupa perechea `(device_id, measured_at)`. In aceeasi tranzactie creste totalul orei UTC in `hourly_consumption`. Constrangerile unice si `ON CONFLICT` previn dublarea la retransmitere si pierderea actualizarilor concurente.
 6. `GET /api/consumption/daily` citeste cele 24 de intervale orare. Lipsa unei masuratori este reprezentata prin `null`, nu prin zero.
 
-O masuratoare reprezinta energia consumata in intervalul raportat, in kWh, nu valoarea cumulativa a contorului. `maxConsumption` este copiat pentru metadate; acest serviciu nu genereaza inca alerte de depasire.
+O masuratoare reprezinta energia consumata in intervalul raportat, in kWh, nu valoarea cumulativa a contorului. `maxConsumption` este pragul de energie in kWh pentru o ora. Dupa inserarea unei citiri noi, serviciul compara totalul orar UTC actualizat cu pragul. Prima depasire a unui dispozitiv asociat unui utilizator creeaza un singur rand in `overconsumption_alerts` pentru acea ora, in aceeasi tranzactie cu citirea si suma. Dupa commit, publisherul incearca imediat sa trimita alerta pe `alerts.exchange`; o verificare la fiecare secunda recupereaza esecurile. Randul este marcat publicat numai dupa confirmarea brokerului. `GET /api/consumption/alerts` intoarce ultimele 50 de alerte vizibile utilizatorului curent.
 
 ## Configurare si pornire
 
