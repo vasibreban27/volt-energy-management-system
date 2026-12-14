@@ -1,6 +1,6 @@
 # Infrastructura Docker si reverse proxy
 
-Acest proiect orchestreaza aplicatia Energy Management System si configureaza Traefik drept punct de intrare HTTP. Proiectul Docker Compose se numeste `energy-management-app` si include cele patru microservicii, bazele lor, doua instante RabbitMQ, frontend-ul si reverse-proxy.
+Acest proiect orchestreaza aplicatia Energy Management System si configureaza Traefik drept punct de intrare HTTP si WebSocket. Proiectul Docker Compose se numeste `energy-management-app` si include trei simulatoare, routerul de masuratori, trei instante monitoring cu o singura baza, websocket-service, customer-support-service, cele doua instante RabbitMQ, frontend-ul si reverse-proxy.
 
 Pentru descrierea arhitecturii si prima configurare consultati [README-ul general](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_assignment1).
 
@@ -9,7 +9,7 @@ Pentru descrierea arhitecturii si prima configurare consultati [README-ul genera
 ```text
 reverse-proxy/
   .env.example                    # Model de configurare fara secrete
-  compose.yaml                    # Orchestrare si includerea celor trei servicii
+  compose.yaml                    # Orchestrare si includerea backend-urilor si brokerilor
   config/
     dynamic.yaml                  # Rute Traefik, servicii si ForwardAuth
   scripts/
@@ -30,9 +30,9 @@ reverse-proxy/
 
 ## Prerechizite si configurare
 
-Sunt necesare Docker Desktop pornit si Docker Compose cu suport pentru `include`. Directoarele `auth-service`, `user-service`, `device-service`, `frontend` si `reverse-proxy` trebuie sa fie alaturate.
+Sunt necesare Docker Desktop pornit si Docker Compose cu suport pentru `include`. Directoarele `auth-service`, `user-service`, `device-service`, `monitoring-service`, `load-balancing-service`, `customer-support-service`, `websocket-service`, `messaging`, `simulator`, `frontend` si `reverse-proxy` trebuie sa fie alaturate.
 
-La prima instalare, creati cate un `.env` din `.env.example` pentru cele patru backend-uri, `messaging` si acest proiect, fara a suprascrie fisierele existente. Completati parolele bazelor si aceleasi valori `JWT_SECRET` si `JWT_ISSUER` in toate backend-urile. Puneti aceleasi credentiale RabbitMQ in `messaging`, `user-service`, `device-service` si `monitoring-service`. Pasii completi sunt in README-ul general si in `monitoring-service/README.md`.
+La prima instalare, creati cate un `.env` din `.env.example` pentru backend-uri, `load-balancing-service`, `websocket-service`, `messaging`, `simulator` si acest proiect, fara a suprascrie fisierele existente. Completati parolele bazelor si aceleasi valori `JWT_SECRET` si `JWT_ISSUER` in toate backend-urile. Puneti aceleasi credentiale RabbitMQ in `messaging`, `user-service`, `device-service`, `monitoring-service`, `load-balancing-service`, `customer-support-service`, `websocket-service` si `simulator`. Pentru AI, configurati `GEMINI_API_KEY` numai in `customer-support-service/.env`. Pasii completi sunt in README-ul general si in `customer-support-service/README.md`.
 
 Variabile din `reverse-proxy/.env`:
 
@@ -44,6 +44,10 @@ Variabile din `reverse-proxy/.env`:
 | `AUTH_SERVICE_URL` | `http://auth-service:8083`, tinta interna Traefik |
 | `USER_SERVICE_URL` | `http://user-service:8081`, tinta interna Traefik |
 | `DEVICE_SERVICE_URL` | `http://device-service:8082`, tinta interna Traefik |
+| `MONITORING_SERVICE_URL` | `http://monitoring-service:8084`, tinta interna Traefik |
+| `MONITORING_2_URL`, `MONITORING_3_URL` | tintele celorlalte doua instante monitoring |
+| `WEBSOCKET_SERVICE_URL` | `http://websocket-service:8085`, tinta interna pentru `/ws/alerts` |
+| `CUSTOMER_SUPPORT_SERVICE_URL` | `http://customer-support-service:8086`, tinta interna pentru `/api/support/messages` |
 | `VITE_GOOGLE_AUTH_BASE_URL` | `http://localhost:8083`, adresa publica Google folosita la build frontend |
 
 Compose-ul general include compose-urile backend prin cai relative si foloseste explicit `.env` din fiecare proiect. Valorile sunt preluate din configuratie, fara fallback-uri in fisierele Compose. Variabilele setate numai in Run Configuration din IDE nu sunt automat disponibile Docker Compose.
@@ -59,9 +63,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 Scriptul:
 
 1. Valideaza configuratia Compose si variabilele necesare.
-2. Verifica acelasi secret si acelasi emitent JWT in cele patru servicii, plus credentialele RabbitMQ inclusiv pentru simulator.
+2. Verifica acelasi secret si acelasi emitent JWT in serviciile backend, plus credentialele RabbitMQ inclusiv pentru simulator si suport.
 3. Creeaza retelele si volumele externe care lipsesc.
-4. Construieste imaginile si porneste toate containerele, inclusiv simulatorul, in proiectul `energy-management-app`.
+4. Construieste imaginile si porneste toate containerele, inclusiv customer-support-service, websocket-service si simulatorul, in proiectul `energy-management-app`.
 5. Asteapta bazele si brokerii, apoi porneste backend-urile pe rand, pentru a evita supraincarcarea Docker Desktop la pornirea la rece. Fiecare etapa asteapta healthcheck-urile cel mult 300 de secunde.
 
 Pentru imagini deja actualizate:
@@ -75,7 +79,7 @@ Comenzi uzuale:
 ```powershell
 docker compose config --quiet
 docker compose ps
-docker compose logs -f auth-service user-service device-service monitoring-service simulator
+docker compose logs -f auth-service user-service device-service monitoring-service customer-support-service simulator
 docker compose stop
 docker compose down
 ```
@@ -92,6 +96,14 @@ Traefik 3.6 foloseste configuratia din `config/dynamic.yaml`, montata read-only,
 | `/api/auth/...`, fara endpoint-ul intern `authorize` | Auth-service |
 | `/api/users` si subrute | User-service |
 | `/api/devices` si subrute | Device-service |
+| `/api/consumption/daily` | Monitoring-service |
+| `/api/consumption/alerts` | Monitoring-service |
+| `/api/support/messages` | Customer-support-service |
+| `/api/support/conversations` si subrute | Customer-support-service |
+| `/ws/alerts`, `/ws/support` | WebSocket-service |
+| `/ws/chat` | Customer-support-service |
+
+Pentru monitoring, Traefik are trei servere HTTP în același load balancer. Fiecare răspuns include `X-Monitoring-Replica`; cererile repetate prin gateway arată distribuția. Aceasta este separată de hash-ul pe `deviceId` folosit de routerul RabbitMQ.
 | `/oauth2/...`, `/login/oauth2/...` | Auth-service, flux OAuth2 |
 | Host `users.localhost`, `/swagger-ui...` si `/v3/api-docs...` | Documentatia user-service |
 | Host `devices.localhost`, aceleasi prefixe | Documentatia device-service |
@@ -110,15 +122,15 @@ Verificarea consulta si contul/profilul/rolul actual. Backend-urile valideaza in
 | Swagger users prin gateway | [http://users.localhost:8000/swagger-ui/index.html](http://users.localhost:8000/swagger-ui/index.html) |
 | Swagger devices prin gateway | [http://devices.localhost:8000/swagger-ui/index.html](http://devices.localhost:8000/swagger-ui/index.html) |
 
-Backend-urile sunt publicate local si pe 8083/8081/8082. PostgreSQL foloseste 5436/5434/5435. Toate maparile sunt legate de `127.0.0.1`; frontend-ul nu publica separat portul Nginx.
+Backend-urile sunt publicate local si pe 8083/8081/8082/8084/8086. PostgreSQL foloseste 5436/5434/5435/5437/5438, iar cei doi brokeri RabbitMQ folosesc 5672/15672 si 5673/15673. Toate maparile sunt legate de `127.0.0.1`; frontend-ul si simulatorul nu publica porturi.
 
 Cookie-urile de pe `localhost` nu sunt trimise automat pe `users.localhost` sau `devices.localhost`. Pentru testele API din Swagger folositi metoda de autorizare expusa de documentatia serviciului. Cererile autentificate prin cookie au nevoie de CSRF la modificari.
 
 ## Retele si pastrarea datelor
 
-- `sd-proxy`: retea externa comuna pentru gateway, frontend si backend-uri.
-- `auth-data`, `user-data`, `device-data`: retele separate pentru fiecare baza si backend-ul sau.
-- Volume externe: `sd-auth-db-data`, `user-db-data`, `device-db-data`, conform exemplelor de configuratie.
+- `sd-proxy`: retea externa comuna pentru gateway, frontend, backend-uri, simulator si brokeri.
+- `auth-data`, `user-data`, `device-data`, `monitoring-data`, `support-data`: retele separate pentru fiecare baza si backend-ul sau.
+- Volume externe: `sd-auth-db-data`, `user-db-data`, `device-db-data`, `monitoring-service_monitoring-db-data`, `messaging_data-rabbitmq-volume` si `messaging_sync-rabbitmq-volume`, conform exemplelor de configuratie.
 
 Numele volumelor sunt controlate de `.env` din serviciile respective. Schimbarea numelui poate selecta o baza goala diferita. Oprirea sau recrearea containerelor pastreaza datele daca sunt reutilizate aceleasi volume.
 
@@ -161,9 +173,12 @@ Dupa construirea imaginilor, din directorul general:
 ```powershell
 python .\reverse-proxy\tests\docker-smoke.py
 python .\reverse-proxy\tests\docker-smoke.py --browser
+python .\reverse-proxy\tests\docker-smoke.py --alerts-only
 ```
 
 Prima comanda necesita Python 3 si Docker. Varianta `--browser` necesita suplimentar Node.js, dependintele instalate cu `npm ci` in frontend si un browser compatibil Playwright; pe Windows poate fi folosit Edge instalat.
+
+Varianta `--alerts-only` foloseste sapte containere izolate si testeaza citiri publicate prin RabbitMQ, suma orara, depasirea pragului, publicarea alertei, livrarea WebSocket prin Traefik si afisarea in browser fara refresh si fara duplicate. Foloseste un dispozitiv creat direct in baza temporara si un JWT de test semnat cu secretul temporar; profilul din frontend este simulat, astfel ca aceasta varianta nu verifica autentificarea prin auth-service sau sincronizarea din device-service. Daca testul esueaza si aveti nevoie de investigatie, `--keep-on-failure` pastreaza resursele izolate si afiseaza calea logurilor.
 
 Testul construieste o configuratie temporara din Compose, utilizeaza porturi libere, secrete de test si retele/volume separate, apoi verifica serviciile reale. Resursele temporare sunt eliminate la final; datele de lucru nu sunt folosite. Logurile de verificare sunt pastrate in directorul temporar indicat de script. Fluxul Google extern necesita verificare manuala cu un cont autorizat.
 

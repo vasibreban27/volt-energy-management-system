@@ -13,7 +13,7 @@ import tempfile
 import uuid
 import urllib.request
 
-from smoke import ROOT, command, free_port, verify_flow, bootstrap_admin
+from smoke import ROOT, command, free_port, verify_flow, bootstrap_admin, wait_until
 from account_deletion import verify_deletion
 
 
@@ -42,13 +42,27 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", action="store_true")
     parser.add_argument("--browser-only", action="store_true")
+    parser.add_argument("--alerts-only", action="store_true",
+                        help="Exercise the real monitoring -> RabbitMQ -> WebSocket -> browser alert path")
+    parser.add_argument("--keep-on-failure", action="store_true",
+                        help="Keep the isolated environment for debugging a failed verification")
     options = parser.parse_args()
     model = json.loads(command("docker", "compose", "-f", str(ROOT / "reverse-proxy/compose.yaml"),
                                "config", "--format", "json"))
+    if options.alerts_only:
+        needed = {"monitoring-db", "data-rabbitmq", "sync-rabbitmq", "load-balancing-service",
+                  "monitoring-service", "monitoring-2", "monitoring-3", "websocket-service",
+                  "frontend", "reverse-proxy"}
+        model["services"] = {name: service for name, service in model["services"].items() if name in needed}
+        model["services"]["reverse-proxy"]["depends_on"] = {
+            name: dependency for name, dependency in model["services"]["reverse-proxy"]["depends_on"].items()
+            if name in needed
+        }
     prefix = "sd-docker-test-" + uuid.uuid4().hex[:10]
     temporary = Path(tempfile.mkdtemp(prefix=prefix + "-"))
     model["name"] = prefix
     resources = []
+    success = False
     compose_file = temporary / "compose.json"
     compose = ["docker", "compose", "-f", str(compose_file), "-p", prefix]
     gateway_port = free_port()
@@ -56,6 +70,13 @@ def main():
     jwt_secret = base64.b64encode(secrets.token_bytes(32)).decode()
     db_password = secrets.token_urlsafe(24)
     try:
+        if options.alerts_only:
+            proxy_config = temporary / "dynamic.yaml"
+            proxy_config.write_text((ROOT / "reverse-proxy/config/dynamic.yaml").read_text(encoding="utf-8")
+                                    .replace("      middlewares: [authorize]\n", ""), encoding="utf-8")
+            for mount in model["services"]["reverse-proxy"]["volumes"]:
+                if mount["type"] == "bind" and mount["target"] == "/etc/traefik/dynamic.yaml":
+                    mount["source"] = str(proxy_config)
         for key, network in model["networks"].items():
             name = prefix + "-" + key
             args = ["docker", "network", "create", "--label", "sd.verification=docker-smoke"]
@@ -81,7 +102,7 @@ def main():
             environment = service.get("environment", {})
             if name.endswith("-db"):
                 environment.update(POSTGRES_USER="verification", POSTGRES_PASSWORD=db_password)
-            if name.endswith("-service"):
+            if name.endswith("-service") or name in {"monitoring-2", "monitoring-3"}:
                 environment.update(JWT_SECRET=jwt_secret, COOKIE_SECURE="false", SPRING_PROFILES_ACTIVE="dev",
                                    DB_USERNAME="verification", DB_PASSWORD=db_password, POSTGRES_USER="verification",
                                    POSTGRES_PASSWORD=db_password, CORS_ALLOWED_ORIGINS=origin, FRONTEND_BASE_URL=origin)
@@ -90,19 +111,52 @@ def main():
                 if name == "auth-service":
                     environment.update(ACCOUNT_DELETION_POLL_INTERVAL="500ms", ACCOUNT_DELETION_RETRY_DELAY="1s",
                                        ACCOUNT_DELETION_MAX_RETRY_DELAY="2s")
-                if name in {"user-service", "device-service", "monitoring-service"}:
+                if name in {"user-service", "device-service", "monitoring-service", "monitoring-2", "monitoring-3"}:
                     environment["SPRING_PROFILES_ACTIVE"] = "dev,messaging"
+                if name == "customer-support-service":
+                    environment["SPRING_PROFILES_ACTIVE"] = "messaging"
+                    environment["APP_ALLOWED_ORIGINS"] = origin
+                if name == "websocket-service":
+                    environment["APP_ALLOWED_ORIGINS"] = origin
         compose_file.write_text(json.dumps(model), encoding="utf-8")
+        stages = ([
+            ["monitoring-db", "data-rabbitmq", "sync-rabbitmq"],
+            ["load-balancing-service"], ["monitoring-service", "monitoring-2", "monitoring-3"],
+            ["websocket-service"], ["frontend"], ["reverse-proxy"],
+        ] if options.alerts_only else [
+            ["auth-db", "user-db", "device-db", "monitoring-db", "support-db", "data-rabbitmq", "sync-rabbitmq"],
+            ["auth-service"], ["device-service"], ["user-service"],
+            ["load-balancing-service"], ["monitoring-service", "monitoring-2", "monitoring-3"],
+            ["websocket-service"], ["customer-support-service"],
+            ["frontend"], ["simulator", "simulator-2", "simulator-3"], ["reverse-proxy"],
+        ])
         with (temporary / "startup.log").open("w", encoding="utf-8") as log:
-            subprocess.run([*compose, "up", "-d", "--no-build", "--wait", "--wait-timeout", "300"],
-                           check=True, stdout=log, stderr=subprocess.STDOUT)
+            for stage in stages:
+                subprocess.run([*compose, "up", "-d", "--no-build", *stage],
+                               check=True, stdout=log, stderr=subprocess.STDOUT)
+                for service in stage:
+                    container = command(*compose, "ps", "-q", service)
+                    wait_until(lambda: command("docker", "inspect", "--format",
+                                               "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}",
+                               container) in {"healthy", "running"}, service + " health", seconds=600)
         print(f"All {len(model['services'])} containers are running on isolated networks and volumes.", flush=True)
-        user_db = command(*compose, "ps", "-q", "user-db")
-        device_port = next(p["published"] for p in model["services"]["device-service"]["ports"] if p["target"] == 8082)
-        database_name = model["services"]["user-db"]["environment"]["POSTGRES_DB"]
+        wait_until(lambda: urllib.request.urlopen(origin + ("/" if options.alerts_only else "/api/auth/csrf"),
+                                                  timeout=3).status == 200, "Traefik route", seconds=120)
+        if options.alerts_only:
+            user_id, device_id = str(uuid.uuid4()), str(uuid.uuid4())
+            monitoring_db = command(*compose, "ps", "-q", "monitoring-db")
+            monitoring_database = model["services"]["monitoring-db"]["environment"]["POSTGRES_DB"]
+            command("docker", "exec", monitoring_db, "psql", "-U", "verification", "-d", monitoring_database,
+                    "-v", "ON_ERROR_STOP=1", "-c", "INSERT INTO monitored_devices "
+                    f"(id,name,max_consumption,user_id,active,last_event_id) VALUES "
+                    f"('{device_id}','Alert test meter',0.5,'{user_id}',TRUE,1)")
+        else:
+            user_db = command(*compose, "ps", "-q", "user-db")
+            device_port = next(p["published"] for p in model["services"]["device-service"]["ports"] if p["target"] == 8082)
+            database_name = model["services"]["user-db"]["environment"]["POSTGRES_DB"]
         if options.browser_only:
             bootstrap_admin(origin, user_db, "verification", database_name)
-        else:
+        elif not options.alerts_only:
             verify_flow(origin, user_db, "verification", database_name, f"http://localhost:{device_port}")
             verify_deletion(origin, compose, model)
         for path in ["/login", "/register", "/admin/users", "/devices"]:
@@ -112,19 +166,34 @@ def main():
         for asset in re.findall(r'(?:src|href)="(/assets/[^"]+)"', html):
             assert urllib.request.urlopen(origin + asset, timeout=10).status == 200
         print("Built frontend, assets and SPA routes are served through Traefik.", flush=True)
-        if options.browser or options.browser_only:
+        if options.alerts_only:
+            broker_port = next(p["published"] for p in model["services"]["data-rabbitmq"]["ports"]
+                               if p["target"] == 15672)
+            broker = model["services"]["data-rabbitmq"]["environment"]
+            environment = {**os.environ, "EMS_BASE_URL": origin,
+                           "EMS_BROKER_URL": f"http://localhost:{broker_port}",
+                           "EMS_RABBIT_USER": broker["RABBITMQ_DEFAULT_USER"],
+                           "EMS_RABBIT_PASSWORD": broker["RABBITMQ_DEFAULT_PASS"],
+                           "EMS_TEST_USER_ID": user_id, "EMS_TEST_DEVICE_ID": device_id,
+                           "EMS_TEST_JWT_SECRET": jwt_secret,
+                           "EMS_TEST_JWT_ISSUER": model["services"]["monitoring-service"]["environment"]["JWT_ISSUER"]}
+            subprocess.run([shutil.which("node") or "node", str(ROOT / "reverse-proxy/tests/docker-alert-browser.mjs")],
+                           env=environment, check=True)
+        elif options.browser or options.browser_only:
             environment = {**os.environ, "EMS_BASE_URL": origin,
                            "EMS_SCREENSHOT_PATH": str(temporary / "client-devices.png")}
             subprocess.run([shutil.which("node") or "node", str(ROOT / "reverse-proxy/tests/docker-browser.mjs")],
                            env=environment, check=True)
         print("Docker verification passed.", flush=True)
+        success = True
     except BaseException:
         with (temporary / "containers.log").open("w", encoding="utf-8") as log:
             subprocess.run([*compose, "logs", "--no-color", "--tail", "100"], stdout=log, stderr=subprocess.STDOUT)
         print("Verification logs:", temporary, flush=True)
         raise
     finally:
-        cleanup(compose, compose_file, prefix, resources)
+        if success or not options.keep_on_failure:
+            cleanup(compose, compose_file, prefix, resources)
 
 
 if __name__ == "__main__":

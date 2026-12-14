@@ -38,7 +38,7 @@ try {
 
   await page.goto('/admin/devices/new')
   await page.getByLabel('Nume dispozitiv', { exact: true }).fill('Docker browser meter')
-  await page.getByLabel('Consum maxim configurat', { exact: true }).fill('7,5')
+  await page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }).fill('7,5')
   await page.getByRole('button', { name: 'Creează dispozitivul' }).click()
   await expect(page.getByRole('heading', { name: 'Docker browser meter.' })).toBeVisible()
   const deviceId = new URL(page.url()).pathname.split('/').at(-1)

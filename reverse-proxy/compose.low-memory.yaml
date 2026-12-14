@@ -1,0 +1,54 @@
+services:
+  auth-service:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx192m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 4
+      SERVER_TOMCAT_THREADS_MAX: 24
+      SPRING_HTTP_CLIENTS_IMPERATIVE_FACTORY: simple
+      HTTP_CLIENT_READ_TIMEOUT: 15s
+  user-service:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx192m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 4
+      SERVER_TOMCAT_THREADS_MAX: 24
+  device-service:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx192m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 4
+      SERVER_TOMCAT_THREADS_MAX: 24
+  monitoring-service:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 4
+      SERVER_TOMCAT_THREADS_MAX: 24
+  monitoring-2:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 4
+      SERVER_TOMCAT_THREADS_MAX: 24
+  monitoring-3:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 4
+      SERVER_TOMCAT_THREADS_MAX: 24
+  customer-support-service:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 4
+      SERVER_TOMCAT_THREADS_MAX: 24
+  websocket-service:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx128m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+      SERVER_TOMCAT_THREADS_MAX: 24
+  load-balancing-service:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx128m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+  simulator:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx128m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+  simulator-2:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx128m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1
+  simulator-3:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx128m -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1

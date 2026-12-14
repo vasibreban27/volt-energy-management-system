@@ -1,7 +1,7 @@
 http:
   routers:
     frontend:
-      rule: "!PathPrefix(`/api/`) && !PathPrefix(`/internal/`) && !PathPrefix(`/oauth2/`) && !PathPrefix(`/login/oauth2/`)"
+      rule: "!PathPrefix(`/api/`) && !PathPrefix(`/internal/`) && !PathPrefix(`/ws/`) && !PathPrefix(`/oauth2/`) && !PathPrefix(`/login/oauth2/`)"
       priority: 1
       entryPoints: [web]
       service: frontend
@@ -24,6 +24,26 @@ http:
       rule: "Path(`/api/consumption`) || PathPrefix(`/api/consumption/`)"
       entryPoints: [web]
       service: monitoring
+      middlewares: [authorize]
+    support:
+      rule: "PathPrefix(`/api/support/`)"
+      entryPoints: [web]
+      service: support
+      middlewares: [authorize]
+    alerts-socket:
+      rule: "Path(`/ws/alerts`)"
+      entryPoints: [web]
+      service: websocket
+      middlewares: [authorize]
+    support-socket:
+      rule: "Path(`/ws/support`)"
+      entryPoints: [web]
+      service: websocket
+      middlewares: [authorize]
+    chat-socket:
+      rule: "Path(`/ws/chat`)"
+      entryPoints: [web]
+      service: support
       middlewares: [authorize]
     google:
       rule: "PathPrefix(`/oauth2/`) || PathPrefix(`/login/oauth2/`)"
@@ -66,3 +86,13 @@ http:
       loadBalancer:
         servers:
           - url: '{{ env "MONITORING_SERVICE_URL" }}'
+          - url: '{{ env "MONITORING_2_URL" }}'
+          - url: '{{ env "MONITORING_3_URL" }}'
+    websocket:
+      loadBalancer:
+        servers:
+          - url: '{{ env "WEBSOCKET_SERVICE_URL" }}'
+    support:
+      loadBalancer:
+        servers:
+          - url: '{{ env "CUSTOMER_SUPPORT_SERVICE_URL" }}'

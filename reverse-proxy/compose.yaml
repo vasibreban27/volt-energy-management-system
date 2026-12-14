@@ -11,6 +11,10 @@ include:
     env_file: ../messaging/.env
   - path: ../monitoring-service/compose.yaml
     env_file: ../monitoring-service/.env
+  - path: ../load-balancing-service/compose.yaml
+    env_file: ../load-balancing-service/.env
+  - path: ../customer-support-service/compose.yaml
+    env_file: ../customer-support-service/.env
 
 services:
   reverse-proxy:
@@ -34,6 +38,10 @@ services:
       USER_SERVICE_URL: ${USER_SERVICE_URL}
       DEVICE_SERVICE_URL: ${DEVICE_SERVICE_URL}
       MONITORING_SERVICE_URL: ${MONITORING_SERVICE_URL:-http://monitoring-service:8084}
+      MONITORING_2_URL: ${MONITORING_2_URL:-http://monitoring-2:8084}
+      MONITORING_3_URL: ${MONITORING_3_URL:-http://monitoring-3:8084}
+      WEBSOCKET_SERVICE_URL: ${WEBSOCKET_SERVICE_URL:-http://websocket-service:8085}
+      CUSTOMER_SUPPORT_SERVICE_URL: ${CUSTOMER_SUPPORT_SERVICE_URL:-http://customer-support-service:8086}
 
     volumes:
       - ./config/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
@@ -49,6 +57,16 @@ services:
       device-service:
         condition: service_healthy
       monitoring-service:
+        condition: service_healthy
+      monitoring-2:
+        condition: service_healthy
+      monitoring-3:
+        condition: service_healthy
+      websocket-service:
+        condition: service_healthy
+      customer-support-service:
+        condition: service_healthy
+      load-balancing-service:
         condition: service_healthy
       frontend:
         condition: service_healthy
@@ -74,6 +92,9 @@ services:
       context: ../simulator
     restart: unless-stopped
     env_file: ../simulator/.env
+    environment:
+      SIMULATOR_INSTANCE_INDEX: 0
+      SIMULATOR_INSTANCE_COUNT: 3
     networks: [sd-proxy]
     depends_on:
       data-rabbitmq:
@@ -84,6 +105,65 @@ services:
         condition: service_healthy
       monitoring-service:
         condition: service_healthy
+      load-balancing-service:
+        condition: service_healthy
+
+  simulator-2:
+    image: simulator:local
+    restart: unless-stopped
+    env_file: ../simulator/.env
+    environment:
+      SIMULATOR_INSTANCE_INDEX: 1
+      SIMULATOR_INSTANCE_COUNT: 3
+    networks: [sd-proxy]
+    depends_on:
+      data-rabbitmq:
+        condition: service_healthy
+      sync-rabbitmq:
+        condition: service_healthy
+      device-service:
+        condition: service_healthy
+      monitoring-service:
+        condition: service_healthy
+      load-balancing-service:
+        condition: service_healthy
+
+  simulator-3:
+    image: simulator:local
+    restart: unless-stopped
+    env_file: ../simulator/.env
+    environment:
+      SIMULATOR_INSTANCE_INDEX: 2
+      SIMULATOR_INSTANCE_COUNT: 3
+    networks: [sd-proxy]
+    depends_on:
+      data-rabbitmq:
+        condition: service_healthy
+      sync-rabbitmq:
+        condition: service_healthy
+      device-service:
+        condition: service_healthy
+      monitoring-service:
+        condition: service_healthy
+      load-balancing-service:
+        condition: service_healthy
+
+  websocket-service:
+    image: websocket-service:local
+    build:
+      context: ../websocket-service
+    restart: unless-stopped
+    env_file: ../websocket-service/.env
+    networks: [sd-proxy]
+    depends_on:
+      data-rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8085/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
 networks:
   sd-proxy:
