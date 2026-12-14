@@ -33,13 +33,13 @@ Tabela `devices` contine:
 | `name` | Nume obligatoriu, maximum 100 de caractere |
 | `description` | Descriere optionala, maximum 1000 de caractere |
 | `address` | Adresa optionala, maximum 255 de caractere |
-| `max_consumption` | Valoare strict pozitiva, maximum 9 cifre intregi si 3 zecimale |
+| `max_consumption` | Prag de energie in kWh pentru o ora; valoare strict pozitiva, maximum 9 cifre intregi si 3 zecimale |
 | `user_id` | UUID-ul proprietarului sau null pentru dispozitiv neasociat |
 | `created_at`, `updated_at` | Date de audit |
 
 `user_id` este indexat si nu este unic. Referinta catre profil este logica, fara cheie straina intre bazele serviciilor. La asociere, existenta profilului este verificata prin user-service.
 
-Consumul maxim este o configuratie a dispozitivului. Serviciul nu stocheaza masuratori reale sau serii de consum, iar API-ul nu transmite o unitate de masura pentru acest camp.
+Consumul maxim este un prag orar exprimat in kWh. Campul JSON ramane `maxConsumption`, iar unitatea este precizata in documentatia API si in interfata. Serviciul nu stocheaza masuratori sau serii de consum; comparatia cu pragul va fi implementata in monitoring-service.
 
 Migrarile includ opt dispozitive demonstrative. Migrarea de seed contine `TRUNCATE` si se aplica initial prin Flyway; nu trebuie relansata manual peste date existente.
 

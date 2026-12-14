@@ -1,5 +1,6 @@
 package ro.utcn.ds.deviceservice.dto.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,6 +22,7 @@ public record UpdateDeviceRequest(
         String address,
 
         @NotNull(message = "Maximum consumption is required")
+        @Schema(description = "Maximum energy allowed in one hour, in kWh", example = "0.500")
         @Positive(message = "Maximum consumption must be greater than zero")
         @Digits(
                 integer = 9,
