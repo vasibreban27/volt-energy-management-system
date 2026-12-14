@@ -58,6 +58,11 @@ public class GatewayAuthorization {
         }
         if (path.equals("/api/devices")) return method.equals("GET") || (admin && method.equals("POST"));
         if (path.equals("/api/consumption/daily")) return method.equals("GET");
+        if (path.equals("/api/consumption/alerts")) return method.equals("GET");
+        if (path.equals("/api/support/messages")) return Set.of("GET", "POST").contains(method);
+        if (path.equals("/api/support/conversations")) return method.equals("GET");
+        if (path.matches("/api/support/conversations/" + ID + "/messages")) return method.equals("GET");
+        if (Set.of("/ws/alerts", "/ws/support", "/ws/chat").contains(path)) return method.equals("GET");
         if (path.matches("/api/devices/" + ID)) {
             return Set.of("GET", "PUT").contains(method) || (admin && method.equals("DELETE"));
         }
@@ -70,7 +75,7 @@ public class GatewayAuthorization {
             URI uri = URI.create(forwardedUri);
             String path = uri.getRawPath();
             if (uri.isAbsolute() || uri.getRawAuthority() != null || uri.getRawFragment() != null
-                    || path == null || !path.startsWith("/api/") || path.contains("%")
+                    || path == null || !(path.startsWith("/api/") || Set.of("/ws/alerts", "/ws/support", "/ws/chat").contains(path)) || path.contains("%")
                     || path.contains("..") || path.contains("//") || path.contains("\\")) {
                 throw new IllegalArgumentException();
             }

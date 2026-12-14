@@ -129,7 +129,7 @@ La prima configurare, copiati `.env.example` in `.env` doar daca fisierul nu exi
 | `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `DB_URL` | PostgreSQL; in Docker URL-ul foloseste `auth-db:5432` |
 | `AUTH_DB_HOST_PORT`, `AUTH_APP_PORT`, `SERVER_PORT` | Porturi publicate si portul aplicatiei |
 | `AUTH_DB_VOLUME` | Volum extern persistent; exemplu `sd-auth-db-data` |
-| `JWT_SECRET`, `JWT_ISSUER` | Aceleasi valori in toate cele trei servicii; secret Base64 de minimum 32 bytes |
+| `JWT_SECRET`, `JWT_ISSUER` | Aceleasi valori in toate cele patru servicii backend; secret Base64 de minimum 32 bytes |
 | `JWT_ACCESS_TOKEN_TTL`, `JWT_REFRESH_TOKEN_TTL` | Durata token-urilor |
 | `USER_SERVICE_BASE_URL`, `DEVICE_SERVICE_BASE_URL` | Adrese interne pentru profil si cleanup dispozitive |
 | `ACCOUNT_DELETION_POLL_INTERVAL`, `ACCOUNT_DELETION_RETRY_DELAY`, `ACCOUNT_DELETION_MAX_RETRY_DELAY` | Interval worker si backoff; exemple 5s, 10s, 5m |
