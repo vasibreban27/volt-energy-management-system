@@ -7,6 +7,7 @@ import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded'
 import PeopleOutlineRounded from '@mui/icons-material/PeopleOutlineRounded'
 import LogoutRounded from '@mui/icons-material/LogoutRounded'
 import EnergySavingsLeafOutlined from '@mui/icons-material/EnergySavingsLeafOutlined'
+import SupportAgentOutlined from '@mui/icons-material/SupportAgentOutlined'
 import Brand from '../Brand'
 import { useAuth } from '../../features/auth/authContext'
 import { authErrorMessage } from '../../features/auth/authApi'
@@ -43,6 +44,12 @@ export default function Sidebar() {
         </NavLink>
         <NavLink to="/consumption" className="sidebar-link">
           <BarChartRounded /> Istoric consum
+        </NavLink>
+        <NavLink to="/support" className="sidebar-link">
+          <SupportAgentOutlined /> Suport
+        </NavLink>
+        <NavLink to="/chat" className="sidebar-link">
+          <SupportAgentOutlined /> {user?.role === 'ADMIN' ? 'Chat clienți' : 'Chat administrator'}
         </NavLink>
         {user?.role === 'ADMIN' && (
           <>

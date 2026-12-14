@@ -3,7 +3,7 @@ const numberFormat = new Intl.NumberFormat('ro-RO', {
 })
 const dateFormat = new Intl.DateTimeFormat('ro-RO', { dateStyle: 'medium' })
 
-export const formatConsumption = (value: number) => numberFormat.format(value)
+export const formatConsumption = (value: number) => `${numberFormat.format(value)} kWh/oră`
 export function formatDeviceDate(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())

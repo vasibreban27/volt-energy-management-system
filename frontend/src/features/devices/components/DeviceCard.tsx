@@ -28,7 +28,7 @@ export default function DeviceCard({ device }: { device: Device }) {
         <span>{device.address || 'Adresă nespecificată'}</span>
       </p>
       <div className="device-consumption">
-        <span>Consum maxim configurat</span>
+        <span>Consum maxim pe oră</span>
         <strong>{formatConsumption(device.maxConsumption)}</strong>
       </div>
       <div className="device-card-actions">

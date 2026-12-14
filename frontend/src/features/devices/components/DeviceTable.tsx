@@ -20,7 +20,7 @@ export default function DeviceTable({ devices }: { devices: Device[] }) {
           <tr>
             <th scope="col">Dispozitiv</th>
             <th scope="col">Adresă</th>
-            <th scope="col">Consum maxim</th>
+            <th scope="col">Consum maxim pe oră</th>
             <th scope="col">Asociere</th>
             <th scope="col">Acțiuni</th>
           </tr>

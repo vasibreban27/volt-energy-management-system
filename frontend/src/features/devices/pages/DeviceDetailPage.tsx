@@ -111,11 +111,11 @@ export default function DeviceDetailPage() {
             </section>
             <aside className="device-config-panel">
               <span className="form-eyebrow">CONFIGURAȚIE</span>
-              <h2>Consum maxim</h2>
+              <h2>Consum maxim pe oră</h2>
               <strong className="device-large-value">
                 {formatConsumption(device.maxConsumption)}
               </strong>
-              <p>Valoarea maximă configurată pentru acest dispozitiv.</p>
+              <p>Pragul de energie configurat pentru o oră.</p>
               <div className="device-owner">
                 <span className="avatar">
                   {user?.firstName?.[0]}

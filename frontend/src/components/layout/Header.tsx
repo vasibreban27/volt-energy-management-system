@@ -1,6 +1,7 @@
 import { useAuth } from '../../features/auth/authContext'
 import ShieldOutlined from '@mui/icons-material/ShieldOutlined'
 import { Link, useLocation } from 'react-router'
+import AlertsPanel from '../../features/alerts/AlertsPanel'
 
 interface Breadcrumb {
   title: string
@@ -59,6 +60,7 @@ export default function Header() {
         <span className="session-badge">
           <ShieldOutlined /> Sesiune activă
         </span>
+        <AlertsPanel />
         <Link
           to="/profile"
           className="header-profile-link"

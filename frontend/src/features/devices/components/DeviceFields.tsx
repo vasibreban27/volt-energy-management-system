@@ -65,13 +65,13 @@ export default function DeviceFields({
       <FormField
         id="device-maxConsumption"
         name="maxConsumption"
-        label="Consum maxim configurat"
+        label="Consum maxim pe oră (kWh)"
         inputMode="decimal"
         value={values.maxConsumption}
         onChange={(event) => change('maxConsumption', event.target.value)}
         required
         error={errors.maxConsumption}
-        hint="Valoare pozitivă, cu maximum 3 zecimale. Poți folosi virgulă sau punct."
+        hint="Pragul de energie pentru o oră. Valoare pozitivă, cu maximum 3 zecimale."
       />
     </fieldset>
   )

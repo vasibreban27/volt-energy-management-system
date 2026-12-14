@@ -16,6 +16,9 @@ React 19, TypeScript 6, Vite 8, React Router 7, Material UI, CSS si fontul Manro
 | Profil propriu: username, prenume, nume, email | Da | Da |
 | Lista, cautare, detalii si editare dispozitive proprii | Da | Da |
 | Istoric consum orar pentru un dispozitiv si o zi aleasa | Da | Da |
+| Alerte de consum in timp real | Da | Da |
+| Intrebari de suport cu reguli directe si raspunsuri AI prin WebSocket | Da | Da |
+| Chat client–admin in ambele sensuri prin WebSocket | Da | Da |
 | Lista si cautare in toate profilurile | Nu | Da |
 | Creare cont complet cu parola si rol | Nu | Da |
 | Editare si stergere profiluri | Nu | Da |
@@ -39,6 +42,8 @@ src/
     users/                  # API, tipuri, formulare, selector si pagini de utilizatori
     devices/                # API, tipuri, formulare, carduri, tabele si pagini
     consumption/            # API, grafic orar si pagina istoricului de consum
+    alerts/                 # Notificari WebSocket si istoric de alerte
+    support/                # Interfata de suport si raspunsuri WebSocket
   hooks/                    # Incarcare resurse si mutatii reutilizabile
   pages/                    # Pagina principala
   routes/                   # Rute publice, autentificate si administrative
@@ -61,6 +66,8 @@ In fiecare functionalitate, `pages` coordoneaza incarcarea datelor si actiunile,
 | `/devices/:deviceId` | Detalii dispozitiv propriu | ADMIN, CLIENT |
 | `/devices/:deviceId/edit` | Editare dispozitiv propriu | ADMIN, CLIENT |
 | `/consumption` | Consum orar pe dispozitiv si zi | ADMIN, CLIENT |
+| `/support` | Intrebari de suport si istoric | ADMIN, CLIENT |
+| `/chat` | Chat cu administratorul sau conversatiile clientilor | ADMIN, CLIENT |
 | `/admin/users`, `/admin/users/new` | Lista si creare cont | ADMIN |
 | `/admin/users/:userId`, `/admin/users/:userId/edit` | Detalii si editare profil | ADMIN |
 | `/admin/devices`, `/admin/devices/new` | Lista completa si creare dispozitiv | ADMIN |
@@ -74,6 +81,9 @@ Protectiile de ruta adapteaza interfata rolului curent. Autorizarea efectiva est
 - `/api/users`: profil propriu si administrarea profilurilor.
 - `/api/devices`: dispozitive proprii, administrare si asocieri.
 - `/api/consumption/daily`: cele 24 de ore UTC ale zilei selectate, pentru un dispozitiv asociat contului.
+- `/api/consumption/alerts`, `/ws/alerts`: istoricul si evenimentele de depasire a pragului.
+- `/api/support/messages`, `/ws/support`: raspuns imediat pentru reguli si raspuns asincron AI.
+- `/api/support/conversations`, `/ws/chat`: istoric si mesaje client–admin in timp real.
 
 Pagina de consum incarca toate dispozitivele proprii, permite alegerea unuia si a unei zile din calendar, apoi afiseaza graficul, totalul inregistrat si valorile exacte. O ora fara masuratori apare separat de o valoare masurata de zero. Istoricul depinde de sincronizarea dispozitivului in monitoring-service si de masuratorile trimise de simulator.
 
@@ -150,4 +160,4 @@ Integrarea cu backend-ul real se testeaza separat, prin [testele Docker](https:/
 
 ## Limite ale versiunii curente
 
-Nu exista pagina pentru schimbarea/recuperarea parolei sau legarea contului Google de o parola locala. Aplicatia gestioneaza dispozitive si consumul maxim configurat; nu afiseaza masuratori reale, grafice istorice sau monitorizare in timp real.
+Nu exista pagina pentru schimbarea/recuperarea parolei sau legarea contului Google de o parola locala. Graficul istoric afiseaza masuratorile sintetice primite de monitoring-service pentru dispozitivele accesibile utilizatorului; nu exista monitorizare in timp real sau integrare cu un contor fizic.

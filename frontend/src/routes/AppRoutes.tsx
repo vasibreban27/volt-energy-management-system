@@ -18,6 +18,8 @@ import AdminUserDetailPage from '../features/users/pages/AdminUserDetailPage'
 import AdminDevicesPage from '../features/devices/pages/AdminDevicesPage'
 import AdminDeviceFormPage from '../features/devices/pages/AdminDeviceFormPage'
 import AdminDeviceDetailPage from '../features/devices/pages/AdminDeviceDetailPage'
+import SupportPage from '../features/support/SupportPage'
+import LiveChatPage from '../features/support/LiveChatPage'
 
 function SessionStatus() {
   const { status, sessionError, retry } = useAuth()
@@ -88,6 +90,8 @@ export default function AppRoutes() {
         <Route path="profile" element={<MyProfilePage />} />
         <Route path="devices" element={<DevicesPage />} />
         <Route path="consumption" element={<ConsumptionPage />} />
+        <Route path="support" element={<SupportPage />} />
+        <Route path="chat" element={<LiveChatPage />} />
         <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
         <Route path="devices/:deviceId/edit" element={<DeviceEditPage />} />
         <Route element={<AdminRoute />}>

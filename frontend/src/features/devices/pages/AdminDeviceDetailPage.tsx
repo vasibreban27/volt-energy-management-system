@@ -100,7 +100,7 @@ export default function AdminDeviceDetailPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt>Consum maxim configurat</dt>
+                  <dt>Consum maxim pe oră</dt>
                   <dd className="admin-consumption">
                     {formatConsumption(device.maxConsumption)}
                   </dd>

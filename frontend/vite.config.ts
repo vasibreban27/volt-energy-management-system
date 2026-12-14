@@ -21,9 +21,28 @@ export default defineConfig(({ mode }) => {
           target: env.API_PROXY_TARGET || env.MONITORING_PROXY_TARGET || gateway,
           changeOrigin: true,
         },
+        '/api/support': {
+          target: env.API_PROXY_TARGET || env.SUPPORT_PROXY_TARGET || gateway,
+          changeOrigin: true,
+        },
         '/api/users': {
           target: env.API_PROXY_TARGET || env.USER_PROXY_TARGET || gateway,
           changeOrigin: true,
+        },
+        '/ws/alerts': {
+          target: env.API_PROXY_TARGET || env.WEBSOCKET_PROXY_TARGET || gateway,
+          changeOrigin: true,
+          ws: true,
+        },
+        '/ws/support': {
+          target: env.API_PROXY_TARGET || env.WEBSOCKET_PROXY_TARGET || gateway,
+          changeOrigin: true,
+          ws: true,
+        },
+        '/ws/chat': {
+          target: env.API_PROXY_TARGET || env.SUPPORT_PROXY_TARGET || gateway,
+          changeOrigin: true,
+          ws: true,
         },
       },
     },
