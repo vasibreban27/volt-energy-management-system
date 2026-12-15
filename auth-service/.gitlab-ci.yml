@@ -17,7 +17,7 @@ test:
       alias: docker
       command: ["--tls=false"]
   script:
-    - ./mvnw -B -ntp test
+    - mvn -B -ntp test
 
 publish-image:
   stage: image
