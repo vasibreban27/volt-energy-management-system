@@ -1,0 +1,37 @@
+stages:
+  - test
+  - image
+
+variables:
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+  DOCKER_DRIVER: overlay2
+
+test:
+  stage: test
+  image: maven:3.9.9-eclipse-temurin-21
+  tags:
+    - saas-linux-small-amd64
+  services:
+    - name: docker:27.5.1-dind
+      alias: docker
+      command: ["--tls=false"]
+  script:
+    - ./mvnw -B -ntp test
+
+publish-image:
+  stage: image
+  image: docker:27.5.1-cli
+  tags:
+    - saas-linux-small-amd64
+  services:
+    - name: docker:27.5.1-dind
+      alias: docker
+      command: ["--tls=false"]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+  script:
+    - docker build --pull -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
