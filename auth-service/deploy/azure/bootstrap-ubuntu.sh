@@ -29,6 +29,11 @@ apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 systemctl enable --now docker
 usermod -aG docker "$deploy_user"
+# Single-node Docker Swarm: the replicated services are deployed as Swarm stacks.
+if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" != active ]; then
+  docker swarm init --advertise-addr "$(hostname -I | awk '{print $1}')"
+fi
+docker network inspect sd-proxy >/dev/null 2>&1 || docker network create --driver overlay --attachable sd-proxy
 
 deploy_home="$(getent passwd "$deploy_user" | cut -d: -f6)"
 install -d -m 755 -o "$deploy_user" -g "$deploy_user" "$deploy_home/.local" "$deploy_home/.local/share" "$deploy_home/.local/share/sd"
