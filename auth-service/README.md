@@ -142,6 +142,8 @@ La prima configurare, copiati `.env.example` in `.env` doar daca fisierul nu exi
 
 Compose-ul propriu porneste serviciul si baza sa, dar autentificarea necesita user-service, reteaua externa `sd-proxy` si volumul extern configurat. Scriptul general pregateste resursele lipsa.
 
+Pentru instalarea izolata pe un VM Azure si jobul GitLab `deploy-azure`, urmeaza [ghidul de deploy](deploy/azure/README.md). Acesta porneste auth-service si PostgreSQL cu portul aplicatiei legat numai de loopback pe VM; pentru fluxul complet de autentificare sunt necesare si celelalte servicii.
+
 ## Documentatie si verificare
 
 - [Swagger](http://localhost:8083/swagger-ui/index.html).
