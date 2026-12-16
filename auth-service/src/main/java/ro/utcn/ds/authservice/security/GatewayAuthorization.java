@@ -59,6 +59,10 @@ public class GatewayAuthorization {
         if (path.equals("/api/devices")) return method.equals("GET") || (admin && method.equals("POST"));
         if (path.equals("/api/consumption/daily")) return method.equals("GET");
         if (path.equals("/api/consumption/alerts")) return method.equals("GET");
+        // Admin demo: one reading over the threshold, sent through the real ingestion pipeline.
+        if (path.matches("/api/consumption/devices/" + ID + "/simulated-overconsumption")) {
+            return admin && method.equals("POST");
+        }
         if (path.equals("/api/support/messages")) return Set.of("GET", "POST").contains(method);
         if (path.equals("/api/support/conversations")) return method.equals("GET");
         if (path.matches("/api/support/conversations/" + ID + "/messages")) return method.equals("GET");

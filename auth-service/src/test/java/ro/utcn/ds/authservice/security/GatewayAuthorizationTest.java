@@ -66,6 +66,10 @@ class GatewayAuthorizationTest {
             "CLIENT,GET,/api/auth/admin/user-deletions,false",
             "ADMIN,GET,/api/auth/admin/users/10000000-0000-4000-8000-000000000001/deletion,true",
             "ADMIN,GET,/api/users/by-email?email=x,false", "ADMIN,GET,/api/auth/authorize,false",
+            "ADMIN,POST,/api/consumption/devices/10000000-0000-4000-8000-000000000001/simulated-overconsumption,true",
+            "CLIENT,POST,/api/consumption/devices/10000000-0000-4000-8000-000000000001/simulated-overconsumption,false",
+            "ADMIN,GET,/api/consumption/devices/10000000-0000-4000-8000-000000000001/simulated-overconsumption,false",
+            "ADMIN,POST,/api/consumption/devices/not-a-uuid/simulated-overconsumption,false",
             "ADMIN,PATCH,/api/users,false", "ADMIN,GET,/api/unknown,false"
     })
     void enforcesRouteAndRoleRules(Role role, String method, String path, boolean allowed) {
