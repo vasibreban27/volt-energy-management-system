@@ -1,0 +1,19 @@
+services:
+  websocket-service:
+    image: ${IMAGE:?Set IMAGE to the GitLab image tag}
+    restart: unless-stopped
+    env_file: .env.production
+    ports:
+      - "127.0.0.1:8085:8085"
+    networks: [sd-proxy]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8085/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+networks:
+  sd-proxy:
+    external: true
