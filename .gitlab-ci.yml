@@ -1,0 +1,26 @@
+# Deploys the two RabbitMQ brokers (messaging/) to the Azure VM.
+# The application services live in their own GitLab repositories.
+stages:
+  - deploy
+
+deploy-messaging:
+  stage: deploy
+  image: alpine:3.20
+  tags:
+    - saas-linux-small-amd64
+  resource_group: azure-messaging
+  environment:
+    name: azure-messaging
+  variables:
+    DEPLOY_SERVICE: messaging
+    DEPLOY_DIR: messaging/deploy/azure
+    DEPLOY_USES_REGISTRY: "false"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $DEPLOY_HOST && $DEPLOY_USER'
+      changes:
+        - messaging/**/*
+        - .gitlab-ci.yml
+  before_script:
+    - apk add --no-cache openssh-client
+  script:
+    - sh messaging/deploy/azure/deploy.sh
