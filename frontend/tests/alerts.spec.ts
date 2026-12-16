@@ -79,14 +79,23 @@ test('administrators see every client alert with the device name', async ({ page
     }],
     page: 0, size: 100, totalElements: 1, totalPages: 1,
   } }))
-  await page.route('**/api/consumption/alerts', (route) => route.fulfill({ json: [] }))
+  let historyRequests = 0
+  await page.route('**/api/consumption/alerts', (route) => {
+    historyRequests += 1
+    return route.fulfill({ json: [] })
+  })
   // The device table looks up owners; answer it so no request reaches a real backend.
   await page.route('**/api/users/**', (route) => route.fulfill({ json: {
     id: userId, username: 'client1', firstName: 'Andrei', lastName: 'Pop', email: 'c@example.ro', role: 'CLIENT',
   } }))
+  await page.route('**/api/users?**', (route) => route.fulfill({ json: {
+    content: [], page: 0, size: 20, totalElements: 0, totalPages: 0,
+  } }))
 
   await page.goto('/admin/devices')
   await expect.poll(() => Boolean(socket)).toBe(true)
+  // History is loaded again once the socket is open, so the alert below is not sent too early.
+  await expect.poll(() => historyRequests).toBeGreaterThanOrEqual(2)
   socket!.send(JSON.stringify({
     type: 'OVERCONSUMPTION', id: '30000000-0000-4000-8000-000000000101',
     userId, deviceId, hourStart: '2026-11-21T10:00:00Z',
@@ -118,6 +127,9 @@ test('administrator can send a test reading over the device threshold', async ({
   await page.route('**/api/users/**', (route) => route.fulfill({ json: {
     id: userId, username: 'client1', firstName: 'Andrei', lastName: 'Pop', email: 'c@example.ro', role: 'CLIENT',
   } }))
+  await page.route('**/api/users?**', (route) => route.fulfill({ json: {
+    content: [], page: 0, size: 20, totalElements: 0, totalPages: 0,
+  } }))
   await page.route(`**/api/consumption/devices/${deviceId}/simulated-overconsumption`, (route) => {
     simulated += 1
     expect(route.request().method()).toBe('POST')
@@ -128,7 +140,10 @@ test('administrator can send a test reading over the device threshold', async ({
   })
 
   await page.goto(`/admin/devices/${deviceId}`)
-  await page.getByRole('button', { name: 'Simulează depășirea pragului' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Alerta apare la clopoțel' })).toBeVisible()
-  expect(simulated).toBe(1)
+  await expect(page.getByRole('heading', { name: /Boiler bucătărie/ })).toBeVisible()
+  const send = page.getByRole('button', { name: 'Simulează depășirea pragului' })
+  await expect(send).toBeEnabled()
+  await send.click()
+  await expect.poll(() => simulated).toBe(1)
+  await expect(page.getByRole('status').filter({ hasText: 'Alerta apare la clopoțel' })).toBeVisible({ timeout: 10_000 })
 })
