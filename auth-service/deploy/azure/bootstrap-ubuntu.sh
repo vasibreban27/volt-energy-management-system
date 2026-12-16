@@ -31,6 +31,7 @@ systemctl enable --now docker
 usermod -aG docker "$deploy_user"
 
 deploy_home="$(getent passwd "$deploy_user" | cut -d: -f6)"
+install -d -m 755 -o "$deploy_user" -g "$deploy_user" "$deploy_home/.local" "$deploy_home/.local/share" "$deploy_home/.local/share/sd"
 install -d -m 700 -o "$deploy_user" -g "$deploy_user" "$deploy_home/.local/share/sd/auth-service"
 
 echo 'Docker is installed. Log out and reconnect before using docker without sudo.'
