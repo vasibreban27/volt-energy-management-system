@@ -1,4 +1,7 @@
 http:
+  serversTransports:
+    no-reuse:
+      maxIdleConnsPerHost: -1
   routers:
     frontend:
       rule: "!PathPrefix(`/api/`) && !PathPrefix(`/internal/`) && !PathPrefix(`/ws/`) && !PathPrefix(`/oauth2/`) && !PathPrefix(`/login/oauth2/`)"
@@ -73,12 +76,15 @@ http:
       loadBalancer:
         servers:
           - url: '{{ env "DEVICE_SERVICE_URL" }}'
+    # One URL: monitoring-service is a Swarm service with 3 replicas, and its
+    # virtual IP spreads connections over them. Connection reuse is off so that
+    # every request opens a new connection and can reach another replica (the
+    # X-Monitoring-Replica response header shows which one answered).
     monitoring:
       loadBalancer:
+        serversTransport: no-reuse
         servers:
           - url: '{{ env "MONITORING_SERVICE_URL" }}'
-          - url: '{{ env "MONITORING_2_URL" }}'
-          - url: '{{ env "MONITORING_3_URL" }}'
     websocket:
       loadBalancer:
         servers:
