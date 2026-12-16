@@ -47,12 +47,20 @@ public class JwtServiceImpl implements JwtService {
                 .issuer(issuer)
                 .subject(profile.id().toString())
                 .claim("email", profile.email())
+                .claim("username", profile.username())
+                .claim("name", displayName(profile))
                 .claim("role", profile.role().name())
                 .claim("token_type", "access")
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
                 .signWith(key, Jwts.SIG.HS256)
                 .compact();
+    }
+
+    private static String displayName(UserProfileResponse profile) {
+        String name = ((profile.firstName() == null ? "" : profile.firstName()) + " "
+                + (profile.lastName() == null ? "" : profile.lastName())).strip();
+        return name.isEmpty() ? profile.username() : name;
     }
 
     @Override
