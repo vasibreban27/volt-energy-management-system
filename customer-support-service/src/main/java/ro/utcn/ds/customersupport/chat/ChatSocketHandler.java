@@ -55,7 +55,7 @@ public class ChatSocketHandler extends TextWebSocketHandler {
             UUID clientMessageId = UUID.fromString(data.path("clientMessageId").asText());
             UUID conversationId = data.hasNonNull("conversationId")
                     ? UUID.fromString(data.get("conversationId").asText()) : null;
-            ChatStore.Message saved = store.save(conversationId, sender, admin, clientMessageId, body);
+            ChatStore.Message saved = store.save(conversationId, sender, displayName(auth), admin, clientMessageId, body);
             String event = mapper.writeValueAsString(Map.of("type", "chat.message", "message", saved));
             UUID clientId = store.clientId(saved.conversationId());
             sendTo(clientId, event);
@@ -68,6 +68,14 @@ public class ChatSocketHandler extends TextWebSocketHandler {
             session.sendMessage(new TextMessage(mapper.writeValueAsString(Map.of(
                     "type", "chat.error", "message", "Mesajul nu a putut fi trimis."))));
         }
+    }
+
+    private static String displayName(JwtAuthenticationToken auth) {
+        for (String claim : new String[]{"name", "username", "email"}) {
+            String value = auth.getToken().getClaimAsString(claim);
+            if (value != null && !value.isBlank()) return value;
+        }
+        return null;
     }
 
     private void sendTo(UUID userId, String event) {

@@ -71,19 +71,24 @@ class ChatIntegrationTest {
             var clientEvent = mapper.readTree(client.next());
             var adminEvent = mapper.readTree(admin.next());
             assertEquals("chat.message", clientEvent.path("type").asText());
+            assertEquals("Name CLIENT", clientEvent.path("message").path("senderName").asText());
             assertEquals(clientEvent.path("message").path("id").asText(), adminEvent.path("message").path("id").asText());
             UUID conversationId = UUID.fromString(clientEvent.path("message").path("conversationId").asText());
             var adminConversations = mapper.readTree(get("/api/support/conversations", adminId, "ADMIN").body());
             assertTrue(adminConversations.isArray());
             assertTrue(java.util.stream.StreamSupport.stream(adminConversations.spliterator(), false)
                     .anyMatch(item -> conversationId.toString().equals(item.path("id").asText())));
-            assertEquals(1, mapper.readTree(get("/api/support/conversations", clientId, "CLIENT").body()).size());
+            var clientConversations = mapper.readTree(get("/api/support/conversations", clientId, "CLIENT").body());
+            assertEquals(1, clientConversations.size());
+            assertEquals("Name CLIENT", clientConversations.get(0).path("clientName").asText());
 
             String reply = mapper.writeValueAsString(java.util.Map.of("type", "chat.send",
                     "conversationId", conversationId.toString(), "clientMessageId", UUID.randomUUID().toString(),
                     "body", "Te ajut acum"));
             admin.socket().sendText(reply, true).get(5, TimeUnit.SECONDS);
-            assertEquals("ADMIN", mapper.readTree(client.next()).path("message").path("senderRole").asText());
+            var adminReply = mapper.readTree(client.next()).path("message");
+            assertEquals("ADMIN", adminReply.path("senderRole").asText());
+            assertEquals("Name ADMIN", adminReply.path("senderName").asText());
             assertEquals("Te ajut acum", mapper.readTree(admin.next()).path("message").path("body").asText());
 
             client.socket().sendText(first, true).get(5, TimeUnit.SECONDS);
@@ -137,7 +142,7 @@ class ChatIntegrationTest {
     private String token(UUID id, String role) throws Exception {
         SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
                 .issuer("auth-service").subject(id.toString()).claim("role", role)
-                .claim("token_type", "access").issueTime(Date.from(Instant.now()))
+                .claim("name", "Name " + role).claim("token_type", "access").issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(Instant.now().plusSeconds(120))).build());
         jwt.sign(new MACSigner(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")));
         return jwt.serialize();
