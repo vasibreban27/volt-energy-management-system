@@ -1,7 +1,9 @@
+# Docker Swarm stack, deployed by deploy/azure/deploy.sh with `docker stack deploy`
+# (DEPLOY_MODE=stack). Replicas, memory limits and restarts are set under `deploy:`.
+# {{.Task.Slot}} is the replica number 1..N that Swarm gives each copy of a service.
 services:
   support-db:
     image: postgres:17
-    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:?Set DB_NAME}
       POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME}
@@ -9,37 +11,43 @@ services:
     volumes:
       - support-db-data:/var/lib/postgresql/data
     networks: [support-data]
-    mem_limit: 320m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
       retries: 15
       start_period: 15s
+    deploy:
+      replicas: 1
+      resources:
+        limits: {memory: 320M}
+      restart_policy: {condition: any, delay: 5s}
 
+  # One replica: the chat WebSocket keeps its connected sessions in memory.
   customer-support-service:
     image: ${IMAGE:?Set IMAGE to the GitLab image tag}
-    restart: unless-stopped
     env_file: .env.production
-    depends_on:
-      support-db:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:8086:8086"
     networks: [support-data, sd-proxy]
-    mem_limit: 448m
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8086/actuator/health"]
       interval: 10s
       timeout: 5s
       retries: 30
       start_period: 90s
+    deploy:
+      replicas: 1
+      resources:
+        limits: {memory: 448M}
+      restart_policy: {condition: any, delay: 10s}
+      update_config: {order: stop-first, failure_action: rollback, monitor: 60s}
 
 volumes:
   support-db-data:
+    external: true
     name: sd-support-db-data
 
 networks:
   support-data:
+    driver: overlay
   sd-proxy:
     external: true
