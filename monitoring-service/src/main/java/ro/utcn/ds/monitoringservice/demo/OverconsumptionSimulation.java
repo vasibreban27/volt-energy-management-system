@@ -2,6 +2,7 @@ package ro.utcn.ds.monitoringservice.demo;
 
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -40,6 +41,7 @@ public class OverconsumptionSimulation {
     private final JsonMapper mapper;
     private final Clock clock;
 
+    @Autowired
     public OverconsumptionSimulation(MonitoredDeviceRepository devices, JdbcTemplate jdbc,
                                      @Qualifier("alertRabbitTemplate") RabbitTemplate rabbit,
                                      JsonMapper mapper) {

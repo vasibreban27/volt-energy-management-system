@@ -80,6 +80,20 @@ class OverconsumptionSimulationTest {
         verifyNoInteractions(rabbit);
     }
 
+    @Test
+    void springCanCreateTheServiceWithTheMessagingProfile() {
+        try (var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
+            context.getEnvironment().setActiveProfiles("messaging");
+            context.registerBean(MonitoredDeviceRepository.class, () -> devices);
+            context.registerBean(JdbcTemplate.class, () -> jdbc);
+            context.registerBean("alertRabbitTemplate", RabbitTemplate.class, () -> rabbit);
+            context.registerBean(JsonMapper.class, () -> mapper);
+            context.register(OverconsumptionSimulation.class);
+            context.refresh();
+            assertNotNull(context.getBean(OverconsumptionSimulation.class));
+        }
+    }
+
     private static MonitoredDevice device(UUID id, UUID owner, String threshold) {
         MonitoredDevice device = new MonitoredDevice();
         device.setId(id);
