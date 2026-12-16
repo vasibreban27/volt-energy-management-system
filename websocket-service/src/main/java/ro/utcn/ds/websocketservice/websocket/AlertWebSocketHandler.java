@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AlertWebSocketHandler extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(AlertWebSocketHandler.class);
 
-    private record Connected(WebSocketSession session, Instant expiresAt) {}
+    private record Connected(WebSocketSession session, Instant expiresAt, boolean admin) {}
     private final ConcurrentHashMap<UUID, ConcurrentHashMap<String, Connected>> sessions =
             new ConcurrentHashMap<>();
 
@@ -31,9 +31,10 @@ public class AlertWebSocketHandler extends TextWebSocketHandler {
         }
         UUID userId = UUID.fromString(authentication.getName());
         var safeSession = new ConcurrentWebSocketSessionDecorator(session, 5_000, 256 * 1024);
+        boolean admin = "ADMIN".equals(authentication.getToken().getClaimAsString("role"));
         sessions.computeIfAbsent(userId, ignored -> new ConcurrentHashMap<>())
-                .put(session.getId(), new Connected(safeSession, authentication.getToken().getExpiresAt()));
-        log.info("Alert socket connected userId={}", userId);
+                .put(session.getId(), new Connected(safeSession, authentication.getToken().getExpiresAt(), admin));
+        log.info("Alert socket connected userId={} admin={}", userId, admin);
     }
 
     @Override
@@ -45,6 +46,16 @@ public class AlertWebSocketHandler extends TextWebSocketHandler {
     public void handleTransportError(WebSocketSession session, Throwable exception) throws Exception {
         remove(session);
         session.close(CloseStatus.SERVER_ERROR);
+    }
+
+    /** Delivers an alert to the device owner and to every connected administrator. */
+    public void sendToOwnerAndAdmins(UUID ownerId, String json) {
+        var recipients = new java.util.LinkedHashSet<UUID>();
+        recipients.add(ownerId);
+        sessions.forEach((userId, connections) -> {
+            if (connections.values().stream().anyMatch(Connected::admin)) recipients.add(userId);
+        });
+        recipients.forEach(userId -> sendToUser(userId, json));
     }
 
     public void sendToUser(UUID userId, String json) {

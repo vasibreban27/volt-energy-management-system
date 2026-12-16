@@ -24,6 +24,6 @@ public class AlertConsumer {
             throw new IllegalArgumentException("Unsupported alert type");
         }
         UUID userId = UUID.fromString(event.get("userId").asText());
-        sockets.sendToUser(userId, json);
+        sockets.sendToOwnerAndAdmins(userId, json);
     }
 }

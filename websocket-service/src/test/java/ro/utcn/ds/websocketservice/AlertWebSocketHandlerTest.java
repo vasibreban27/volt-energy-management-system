@@ -40,6 +40,28 @@ class AlertWebSocketHandlerTest {
     }
 
     @Test
+    void deliversToConnectedAdminsButNotOtherClients() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID admin = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        AlertWebSocketHandler handler = new AlertWebSocketHandler();
+        WebSocketSession ownerSession = session(owner, "owner", "CLIENT");
+        WebSocketSession adminSession = session(admin, "admin", "ADMIN");
+        WebSocketSession otherSession = session(other, "other", "CLIENT");
+        handler.afterConnectionEstablished(ownerSession);
+        handler.afterConnectionEstablished(adminSession);
+        handler.afterConnectionEstablished(otherSession);
+
+        String event = "{\"type\":\"OVERCONSUMPTION\",\"id\":\"" + UUID.randomUUID()
+                + "\",\"userId\":\"" + owner + "\"}";
+        new AlertConsumer(handler, new JsonMapper()).onAlert(event);
+
+        verify(ownerSession).sendMessage(any(TextMessage.class));
+        verify(adminSession).sendMessage(any(TextMessage.class));
+        verify(otherSession, never()).sendMessage(any(TextMessage.class));
+    }
+
+    @Test
     void rejectsSocketWithoutJwtAndInvalidAlertType() throws Exception {
         AlertWebSocketHandler handler = new AlertWebSocketHandler();
         WebSocketSession session = mock(WebSocketSession.class);
@@ -50,10 +72,15 @@ class AlertWebSocketHandlerTest {
     }
 
     private WebSocketSession session(UUID userId, String id) {
+        return session(userId, id, "CLIENT");
+    }
+
+    private WebSocketSession session(UUID userId, String id, String role) {
         WebSocketSession session = mock(WebSocketSession.class);
         Jwt jwt = Jwt.withTokenValue("test")
                 .header("alg", "HS256")
                 .subject(userId.toString())
+                .claim("role", role)
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(120))
                 .build();
