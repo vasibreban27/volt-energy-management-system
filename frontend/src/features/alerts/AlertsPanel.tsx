@@ -6,6 +6,7 @@ import { get } from '../../api/httpClient'
 import { authenticatedRequest } from '../../api/authenticatedRequest'
 import { useAuth } from '../auth/authContext'
 import { formatEnergy } from '../consumption/format'
+import { devicesApi } from '../devices/devicesApi'
 import './alerts.css'
 
 interface Alert {
@@ -48,12 +49,13 @@ function loadReadIds(userId: string | null): string[] {
 
 export default function AlertsPanel() {
   const { user } = useAuth()
-  if (user?.role !== 'CLIENT') return null
-  return <ClientNotifications key={user.id} userId={user.id} />
+  if (user?.role !== 'CLIENT' && user?.role !== 'ADMIN') return null
+  return <Notifications key={user.id} userId={user.id} admin={user.role === 'ADMIN'} />
 }
 
-function ClientNotifications({ userId }: { userId: string }) {
+function Notifications({ userId, admin }: { userId: string; admin: boolean }) {
   const [alerts, setAlerts] = useState<Alert[]>([])
+  const [deviceNames, setDeviceNames] = useState<Record<string, string>>({})
   const [readIds, setReadIds] = useState<string[]>(() => loadReadIds(userId))
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -88,7 +90,7 @@ function ClientNotifications({ userId }: { userId: string }) {
           const event: unknown = JSON.parse(message.data)
           if (event && typeof event === 'object'
             && (event as { type?: string }).type === 'OVERCONSUMPTION'
-            && (event as { userId?: string }).userId === userId
+            && (admin || (event as { userId?: string }).userId === userId)
             && isAlert(event)) setAlerts((current) => mergeAlerts(current, [event]))
         } catch {
           // Ignore malformed events without interrupting the connection.
@@ -121,7 +123,23 @@ function ClientNotifications({ userId }: { userId: string }) {
       if (retry) clearTimeout(retry)
       socket?.close()
     }
-  }, [userId])
+  }, [userId, admin])
+
+  useEffect(() => {
+    // Loaded once per opening of the menu; a deleted device simply keeps its short id.
+    if (!open) return
+    let active = true
+    devicesApi.list(0, 100, 'name,asc', admin ? undefined : userId)
+      .then((page) => {
+        if (!active) return
+        setDeviceNames((current) => ({
+          ...current,
+          ...Object.fromEntries(page.content.map((device) => [device.id, device.name])),
+        }))
+      })
+      .catch(() => { /* Names are optional; the alert still links to its device. */ })
+    return () => { active = false }
+  }, [open, admin, userId])
 
   useEffect(() => {
     if (!open) return
@@ -168,14 +186,18 @@ function ClientNotifications({ userId }: { userId: string }) {
             <span>{alerts.length} recente</span>
           </div>
           {alerts.length === 0 ? (
-            <p className="notifications-empty">Nu ai notificări de consum.</p>
+            <p className="notifications-empty">
+              {admin ? 'Nu există notificări de consum pentru clienți.' : 'Nu ai notificări de consum.'}
+            </p>
           ) : (
             <div className="notifications-list">
               {alerts.map((alert) => (
                 <div className="notification-item" key={alert.id}>
                   <WarningAmberRounded aria-hidden="true" />
                   <div>
-                    <strong>Prag de consum depășit</strong>
+                    <strong>
+                      Prag depășit · {deviceNames[alert.deviceId] ?? `Dispozitiv ${alert.deviceId.slice(0, 8)}`}
+                    </strong>
                     <p>
                       Consum de {formatEnergy(alert.energyKwh)} kWh peste pragul de{' '}
                       {formatEnergy(alert.thresholdKwh)} kWh/oră, pentru ora{' '}

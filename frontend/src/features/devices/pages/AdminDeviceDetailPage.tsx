@@ -8,6 +8,7 @@ import { useApiResource } from '../../../hooks/useApiResource'
 import ResourceState from '../../../components/common/ResourceState'
 import DeleteAction from '../../../components/common/DeleteAction'
 import DeviceAssignment from '../components/DeviceAssignment'
+import OverconsumptionDemo from '../../alerts/OverconsumptionDemo'
 
 export default function AdminDeviceDetailPage() {
   const { deviceId = '' } = useParams()
@@ -125,6 +126,7 @@ export default function AdminDeviceDetailPage() {
               onChanged={associationChanged}
               onEditing={() => setAssociationSaved(false)}
             />
+            <OverconsumptionDemo key={`demo:${device.id}:${device.userId}`} device={device} />
           </div>
         </>
       )}

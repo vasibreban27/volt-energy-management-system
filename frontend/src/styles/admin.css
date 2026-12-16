@@ -422,3 +422,11 @@
     border-radius: 10px;
   }
 }
+.overconsumption-demo {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.overconsumption-demo > h2 { margin: 0; }
+.overconsumption-demo > p { margin: 0; max-width: 70ch; }

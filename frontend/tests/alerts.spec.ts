@@ -64,3 +64,71 @@ test('alerts arrive through WebSocket without refresh and appear once', async ({
   expect(menu!.x + menu!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   await expect(page.locator('.alerts-panel')).toHaveCount(0)
 })
+
+test('administrators see every client alert with the device name', async ({ page }) => {
+  let socket: WebSocketRoute | undefined
+  await page.routeWebSocket('**/ws/alerts', (route) => { socket = route })
+  await page.route('**/api/auth/**', (route) => route.fulfill({ json: {
+    id: '10000000-0000-4000-8000-000000000001', username: 'admin1', firstName: 'Alexandru',
+    lastName: 'Popescu', email: 'admin@example.ro', role: 'ADMIN',
+  } }))
+  await page.route('**/api/devices?**', (route) => route.fulfill({ json: {
+    content: [{
+      id: deviceId, name: 'Boiler bucătărie', description: null, address: null, maxConsumption: 0.5,
+      userId, createdAt: '2026-11-01T10:00:00Z', updatedAt: '2026-11-01T10:00:00Z',
+    }],
+    page: 0, size: 100, totalElements: 1, totalPages: 1,
+  } }))
+  await page.route('**/api/consumption/alerts', (route) => route.fulfill({ json: [] }))
+  // The device table looks up owners; answer it so no request reaches a real backend.
+  await page.route('**/api/users/**', (route) => route.fulfill({ json: {
+    id: userId, username: 'client1', firstName: 'Andrei', lastName: 'Pop', email: 'c@example.ro', role: 'CLIENT',
+  } }))
+
+  await page.goto('/admin/devices')
+  await expect.poll(() => Boolean(socket)).toBe(true)
+  socket!.send(JSON.stringify({
+    type: 'OVERCONSUMPTION', id: '30000000-0000-4000-8000-000000000101',
+    userId, deviceId, hourStart: '2026-11-21T10:00:00Z',
+    energyKwh: 0.6, thresholdKwh: 0.5, createdAt: '2026-11-21T10:20:00Z',
+  }))
+  const bell = page.getByRole('button', { name: 'Notificări, 1 necitite' })
+  await expect(bell).toBeVisible()
+  await bell.click()
+  await expect(page.locator('.notification-item')).toContainText('Prag depășit · Boiler bucătărie')
+})
+
+test('administrator can send a test reading over the device threshold', async ({ page }) => {
+  let simulated = 0
+  await page.routeWebSocket('**/ws/alerts', () => {})
+  await page.route('**/api/auth/**', (route) => {
+    if (route.request().url().endsWith('/api/auth/csrf')) {
+      return route.fulfill({ json: { token: 'csrf', headerName: 'X-XSRF-TOKEN' } })
+    }
+    return route.fulfill({ json: {
+      id: '10000000-0000-4000-8000-000000000001', username: 'admin1', firstName: 'Alexandru',
+      lastName: 'Popescu', email: 'admin@example.ro', role: 'ADMIN',
+    } })
+  })
+  await page.route('**/api/consumption/alerts', (route) => route.fulfill({ json: [] }))
+  await page.route(`**/api/devices/${deviceId}`, (route) => route.fulfill({ json: {
+    id: deviceId, name: 'Boiler bucătărie', description: null, address: null, maxConsumption: 0.5,
+    userId, createdAt: '2026-11-01T10:00:00Z', updatedAt: '2026-11-01T10:00:00Z',
+  } }))
+  await page.route('**/api/users/**', (route) => route.fulfill({ json: {
+    id: userId, username: 'client1', firstName: 'Andrei', lastName: 'Pop', email: 'c@example.ro', role: 'CLIENT',
+  } }))
+  await page.route(`**/api/consumption/devices/${deviceId}/simulated-overconsumption`, (route) => {
+    simulated += 1
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().headers()['x-xsrf-token']).toBe('csrf')
+    return route.fulfill({ status: 202, json: {
+      deviceId, energyKwh: 0.6, thresholdKwh: 0.5, hourTotalBefore: 0, alreadyAlerted: false,
+    } })
+  })
+
+  await page.goto(`/admin/devices/${deviceId}`)
+  await page.getByRole('button', { name: 'Simulează depășirea pragului' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Alerta apare la clopoțel' })).toBeVisible()
+  expect(simulated).toBe(1)
+})
