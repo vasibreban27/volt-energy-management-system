@@ -5,14 +5,24 @@ import { authenticatedRequest } from '../../api/authenticatedRequest'
 import { useAuth } from '../auth/authContext'
 import './support.css'
 
-type Conversation = { id: string; clientId: string; updatedAt: string }
-type ChatMessage = { id: string; conversationId: string; senderId: string; senderRole: 'CLIENT' | 'ADMIN'; clientMessageId: string; body: string; createdAt: string }
+type Conversation = { id: string; clientId: string; clientName?: string | null; updatedAt: string }
+type ChatMessage = { id: string; conversationId: string; senderId: string; senderRole: 'CLIENT' | 'ADMIN'; senderName?: string | null; clientMessageId: string; body: string; createdAt: string }
 type Pending = { clientMessageId: string; conversationId: string | null; body: string }
 
 function merge(current: ChatMessage[], incoming: ChatMessage[]) {
   const byId = new Map(current.map((item) => [item.id, item]))
   for (const item of incoming) byId.set(item.id, item)
   return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).slice(-100)
+}
+
+function senderLabel(message: ChatMessage, ownId: string | undefined) {
+  const role = message.senderRole === 'ADMIN' ? 'Administrator' : 'Client'
+  if (message.senderId === ownId) return `Tu · ${role}`
+  return message.senderName ? `${message.senderName} · ${role}` : role
+}
+
+function conversationLabel(conversation: Conversation) {
+  return conversation.clientName || `Client ${conversation.clientId.slice(0, 8)}`
 }
 
 export default function LiveChatPage() {
@@ -137,16 +147,16 @@ export default function LiveChatPage() {
         {conversations.map((conversation) => <button key={conversation.id} type="button"
           className={selected === conversation.id ? 'chat-selected' : ''}
           onClick={() => { setMessages([]); setSelected(conversation.id) }}>
-          Client {conversation.clientId.slice(0, 8)} · {new Date(conversation.updatedAt).toLocaleString('ro-RO')}
+          {conversationLabel(conversation)} · {new Date(conversation.updatedAt).toLocaleString('ro-RO')}
         </button>)}
       </nav>}
       <section className="support-conversation" aria-label="Mesaje chat" aria-live="polite">
         {messages.length === 0 && pending.length === 0 && <p className="support-empty">{admin ? 'Alege o conversație.' : 'Trimite primul mesaj administratorului.'}</p>}
         {messages.map((message) => <div key={message.id} className={`support-bubble ${message.senderId === user?.id ? 'support-bubble--question' : 'support-bubble--answer'}`}>
-          <strong>{message.senderRole === 'ADMIN' ? 'Administrator' : 'Client'}</strong><p>{message.body}</p>
+          <strong>{senderLabel(message, user?.id)}</strong><p>{message.body}</p>
         </div>)}
         {pending.filter((message) => message.conversationId === selected).map((message) => <div key={message.clientMessageId} className="support-bubble support-bubble--question">
-          <strong>Tu · se trimite…</strong><p>{message.body}</p>
+          <strong>Tu · {admin ? 'Administrator' : 'Client'} · se trimite…</strong><p>{message.body}</p>
         </div>)}
       </section>
       <form className="support-form" onSubmit={submit}>
