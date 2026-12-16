@@ -33,6 +33,11 @@ for extra in ${DEPLOY_EXTRA_FILES:-}; do
   scp $ssh_opts "${DEPLOY_DIR:-deploy/azure}/$extra" "$remote:$dir/$extra"
 done
 
+# Each service logs in with its own Docker config directory. Deploy jobs of
+# different repositories run at the same time on the VM; a shared
+# ~/.docker/config.json would let one job overwrite or log out another job's
+# registry token.
+docker_config="\$HOME/.docker-ci/${DEPLOY_SERVICE}"
 image=""
 if [ "$DEPLOY_USES_REGISTRY" = true ]; then
   : "${CI_JOB_TOKEN:?Missing GitLab job token}"
@@ -40,7 +45,7 @@ if [ "$DEPLOY_USES_REGISTRY" = true ]; then
   : "${CI_COMMIT_SHA:?Missing GitLab commit SHA}"
   image="${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
   # The job token works only while this job runs; no long-lived credential stays on the VM.
-  printf '%s' "$CI_JOB_TOKEN" | run 'docker login registry.gitlab.com -u gitlab-ci-token --password-stdin'
+  printf '%s' "$CI_JOB_TOKEN" | run "mkdir -p -m 700 \"$docker_config\" && DOCKER_CONFIG=\"$docker_config\" docker login registry.gitlab.com -u gitlab-ci-token --password-stdin"
 fi
 
-run "cd \"\$HOME/$dir\" && IMAGE='$image' docker compose -p 'sd-${DEPLOY_SERVICE}' --env-file .env.production -f compose.yaml up -d --wait --wait-timeout 420 --no-build --remove-orphans; status=\$?; docker logout registry.gitlab.com >/dev/null 2>&1; docker compose -p 'sd-${DEPLOY_SERVICE}' -f compose.yaml --env-file .env.production ps; exit \$status"
+run "cd \"\$HOME/$dir\" && export DOCKER_CONFIG=\"$docker_config\" IMAGE='$image' && docker compose -p 'sd-${DEPLOY_SERVICE}' --env-file .env.production -f compose.yaml up -d --wait --wait-timeout 420 --no-build --remove-orphans; status=\$?; docker logout registry.gitlab.com >/dev/null 2>&1; docker compose -p 'sd-${DEPLOY_SERVICE}' --env-file .env.production -f compose.yaml ps; exit \$status"
