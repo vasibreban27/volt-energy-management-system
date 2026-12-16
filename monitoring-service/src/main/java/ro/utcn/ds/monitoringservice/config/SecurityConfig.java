@@ -6,6 +6,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import ro.utcn.ds.monitoringservice.security.SecuritySupport;
 @Configuration(proxyBeanMethods = false)
@@ -13,7 +14,9 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, BearerTokenResolver resolver,
             JwtAuthenticationConverter converter, SecuritySupport support) throws Exception {
-        http.csrf(AbstractHttpConfigurer::disable) // read-only API; re-enable if mutating endpoints are added
+        // Spring's session CSRF is off; the admin demo POST is guarded by the auth-service double-submit token.
+        http.csrf(AbstractHttpConfigurer::disable)
+            .addFilterBefore(new CookieCsrfGuardFilter(), BearerTokenAuthenticationFilter.class)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .requestCache(AbstractHttpConfigurer::disable)
             .formLogin(AbstractHttpConfigurer::disable)
