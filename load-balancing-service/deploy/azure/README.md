@@ -10,7 +10,7 @@ La fiecare commit pe `main`, GitLab rulează:
 2. `publish-image`: construiește imaginea Docker și o publică în GitLab Container Registry;
 3. `deploy-azure`: pornește versiunea nouă pe VM.
 
-Jobul de deploy copiază `deploy/azure/compose.yaml` pe VM și rulează `docker compose up -d --wait` în proiectul `sd-load-balancing-service`. Imaginea este descărcată din GitLab Container Registry cu tokenul temporar `CI_JOB_TOKEN`.
+Serviciul rulează în **Docker Swarm**, ca stack-ul `sd-load-balancing-service` (o replică). Jobul de deploy copiază `deploy/azure/stack.yaml` pe VM și rulează `docker stack deploy --detach=false`, care așteaptă ca toate replicile să fie sănătoase. Actualizarea se face pe rând, câte o replică, cu revenire automată la versiunea anterioară dacă replica nouă nu pornește (`update_config`). Imaginea este descărcată din GitLab Container Registry cu tokenul temporar `CI_JOB_TOKEN`.
 
 Variabilele `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_PRIVATE_KEY` (File) și `DEPLOY_SSH_KNOWN_HOSTS` (File) sunt definite o singură dată, la nivelul grupului GitLab, ca **Protected**. Ramura `main` trebuie să fie protejată, altfel jobul de deploy nu apare în pipeline.
 
@@ -27,7 +27,9 @@ sd-init-env load-balancing-service ~/env.example
 ## Verificare
 
 ```sh
-cd ~/.local/share/sd/load-balancing-service
-docker compose -p sd-load-balancing-service --env-file .env.production -f compose.yaml ps
-docker compose -p sd-load-balancing-service --env-file .env.production -f compose.yaml logs --tail 100
+docker stack services sd-load-balancing-service
+docker stack ps sd-load-balancing-service
+docker service logs --tail 100 sd-load-balancing-service_load-balancing-service
 ```
+
+Swarm trebuie să fie activ pe VM (`docker swarm init --advertise-addr <IP privat>`), iar rețeaua `sd-proxy` este o rețea overlay `--attachable`, comună cu serviciile pornite cu Docker Compose.

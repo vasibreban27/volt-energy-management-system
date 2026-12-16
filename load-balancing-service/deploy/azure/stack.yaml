@@ -1,0 +1,28 @@
+# Docker Swarm stack, deployed by deploy/azure/deploy.sh with `docker stack deploy`
+# (DEPLOY_MODE=stack). Replicas, memory limits and restarts are set under `deploy:`.
+# {{.Task.Slot}} is the replica number 1..N that Swarm gives each copy of a service.
+services:
+  # Exactly one replica: the router must be the single consumer of the central
+  # queue so that per-device order is preserved.
+  load-balancing-service:
+    image: ${IMAGE:?Set IMAGE to the GitLab image tag}
+    env_file: .env.production
+    environment:
+      MONITORING_REPLICAS: "3"
+    networks: [sd-proxy]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8087/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    deploy:
+      replicas: 1
+      resources:
+        limits: {memory: 384M}
+      restart_policy: {condition: any, delay: 10s}
+      update_config: {order: stop-first, failure_action: rollback, monitor: 60s}
+
+networks:
+  sd-proxy:
+    external: true
