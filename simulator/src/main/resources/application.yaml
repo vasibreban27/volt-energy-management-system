@@ -15,6 +15,7 @@ simulator:
   instance:
     index: ${SIMULATOR_INSTANCE_INDEX:0}
     count: ${SIMULATOR_INSTANCE_COUNT:1}
+    slot: ${SIMULATOR_INSTANCE_SLOT:0}
   broker:
     data:
       host: ${DATA_RABBITMQ_HOST:localhost}

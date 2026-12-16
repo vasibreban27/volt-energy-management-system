@@ -141,6 +141,11 @@ class SimulatorTest {
         assertEquals(30, publishedIds.size());
         assertEquals("sync.simulator.devices", new SimulatorPartition(0, 1).queueName());
         assertThrows(IllegalArgumentException.class, () -> new SimulatorPartition(3, 3));
+        // Swarm slots are 1-based and override the index.
+        assertEquals(0, new SimulatorPartition(0, 3, 1).index());
+        assertEquals(2, new SimulatorPartition(0, 3, 3).index());
+        assertEquals("sync.simulator.devices.2", new SimulatorPartition(0, 3, 3).queueName());
+        assertThrows(IllegalArgumentException.class, () -> new SimulatorPartition(0, 3, 4));
     }
 
     @Test
