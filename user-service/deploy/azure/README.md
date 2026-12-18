@@ -6,4 +6,4 @@ Runs the profiles API and its PostgreSQL database. The production environment en
 
 Copy [`env.example`](env.example) to `~/.local/share/sd/user-service/.env.production` on the VM, fill in the required values, and restrict file permissions to the deploy user. The [GitLab job](../../.gitlab-ci.yml) invokes [`deploy.sh`](deploy.sh) to apply [`compose.yaml`](compose.yaml).
 
-Inspect `docker compose -p sd-user-service --env-file .env.production ps` from the service directory on the VM.
+Run `docker ps --filter label=com.docker.compose.project=sd-user-service` on the VM.

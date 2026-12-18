@@ -6,4 +6,4 @@ Deploys the commit-tagged Nginx image. The build job passes `PUBLIC_ORIGIN` as `
 
 Copy [`env.example`](env.example) to `~/.local/share/sd/frontend/.env.production` on the VM, fill in the required values, and restrict file permissions to the deploy user. The [GitLab job](../../.gitlab-ci.yml) invokes [`deploy.sh`](deploy.sh) to apply [`compose.yaml`](compose.yaml).
 
-Inspect `docker compose -p sd-frontend --env-file .env.production ps` from the service directory on the VM and open the application through Traefik.
+Run `docker ps --filter label=com.docker.compose.project=sd-frontend` on the VM and open the application through Traefik.
