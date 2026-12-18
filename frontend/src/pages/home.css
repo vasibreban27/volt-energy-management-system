@@ -17,13 +17,13 @@
   align-items: center;
   isolation: isolate;
   overflow: hidden;
-  min-height: 300px;
-  background: #eff3e8;
+  min-height: 380px;
+  background: linear-gradient(110deg, #eef3e6 0%, #f4f7ef 55%, #eaf0e1 100%);
 }
 
 .home-intro-copy {
-  width: min(68%, 390px);
-  padding: clamp(22px, 3vw, 36px);
+  width: min(46%, 380px);
+  padding: clamp(24px, 3vw, 40px);
 }
 
 .home-intro h2 {
@@ -34,9 +34,9 @@
 }
 
 .home-intro p {
-  margin: 13px 0 22px;
-  color: #53644a;
-  font-size: 13px;
+  margin: 14px 0 24px;
+  color: #4d5e45;
+  font-size: 15px;
   line-height: 1.65;
 }
 
@@ -44,12 +44,12 @@
   position: absolute;
   inset: 0 0 0 auto;
   z-index: -1;
-  width: 52%;
+  width: 58%;
   height: 100%;
   object-fit: cover;
-  object-position: 58% center;
+  object-position: 55% 62%;
   mix-blend-mode: multiply;
-  mask-image: linear-gradient(to right, transparent, #000 48%);
+  mask-image: linear-gradient(to right, transparent, #000 22%);
 }
 
 .home-intro .home-action {
@@ -81,7 +81,7 @@
   }
 
   .home-intro {
-    min-height: 240px;
+    min-height: 320px;
   }
 }
 
@@ -90,17 +90,23 @@
     gap: 14px;
   }
 
+  /* Phones stack the picture under the text instead of fading it behind. */
   .home-intro {
-    min-height: 210px;
+    min-height: 0;
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .home-intro-copy {
-    width: 82%;
+    width: 100%;
   }
 
   .home-intro img {
-    width: 42%;
-    opacity: .6;
+    position: static;
+    z-index: 0;
+    width: 100%;
+    height: 220px;
+    mask-image: linear-gradient(to bottom, transparent, #000 25%);
   }
 
   .profile-card {
