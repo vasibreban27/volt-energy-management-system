@@ -1,6 +1,12 @@
 # Load-Balancing Service
 
-Routes readings from RabbitMQ's central measurement queue to dedicated monitoring queues. One consumer assigns each device consistently using `floorMod(deviceId.hashCode(), replicaCount) + 1`. The service has no database.
+Routes readings from RabbitMQ's central measurement queue to dedicated monitoring queues. One consumer assigns each device consistently using `floorMod(deviceId.hashCode(), replicaCount) + 1`. The router uses RabbitMQ and its configured replica count as its routing state.
+
+## Why Volt partitions readings
+
+The simulator publishes every device's data through a single AMQP exchange. The router maps each device UUID to a fixed queue for the current replica count, so successive readings for that device go to the same partition. The three monitoring replicas consume their own queues and write to the same monitoring database.
+
+Each partition is durable. If a monitoring replica stops, its queue can keep that partition's readings until a consumer returns. [Traefik](../reverse-proxy/README.md) handles HTTP requests to monitoring independently of this message path.
 
 ## Routing
 
@@ -12,10 +18,18 @@ Routes readings from RabbitMQ's central measurement queue to dedicated monitorin
 | Consumer queues | `ingest.monitoring.1`, `.2`, and `.3` in the integrated stack |
 | Dead-letter queues | `meter.readings.dlq` for invalid device IDs and `meter.ingest.dlq` for rejected partitioned readings |
 
-The router acknowledges an ingress delivery after a confirmed publish to its destination. On publish failure the source message is requeued. Durable partition queues hold readings while their monitoring consumers are offline. Changing the replica count changes the partition mapping, so update the router and consumers together.
+## Handling a delivery
+
+1. Decode the measurement as JSON and read its `device_id` as a UUID. A malformed message is rejected and sent to the ingress dead-letter queue.
+2. Select the destination slot and forward the original JSON to `meter.ingest.exchange` with its corresponding routing key.
+3. Wait for publisher confirmation and check for a returned message. A successful publish allows the router to acknowledge the original delivery. A failed publish requeues it.
+
+The destination consumer validates the measurement value and timestamp. [Monitoring service](../monitoring-service/README.md) deduplicates readings using the device UUID and timestamp so a redelivery contributes only once to the hourly total.
 
 ## Structure and operation
 
 `config` declares exchanges, bindings, and the RabbitMQ listener configuration. `messaging` handles validation, partition selection, publishing, and acknowledgements.
 
-Copy [`.env.example`](.env.example) to `.env`, set the data broker credentials, and use `MONITORING_REPLICAS=3` with the [local stack](../reverse-proxy/README.md). Run `./mvnw test` or `.\mvnw.cmd test` on Windows to verify routing stability, confirmation handling, and malformed-message rejection. [Smoke scripts](tests/) cover live RabbitMQ routing and the three-replica flow on isolated infrastructure. See the [Azure stack](deploy/azure/README.md).
+Copy [`.env.example`](.env.example) to `.env`, set the data broker credentials, and use `MONITORING_REPLICAS=3` with the [local stack](../reverse-proxy/README.md). The monitoring replicas use the matching `INGEST_QUEUE` values. Changing the replica count changes the partition mapping, so update the router and consumers together. Check the ingress and partition queues in the [data broker console](http://localhost:15672) to trace queued and delivered readings.
+
+Run `./mvnw test` or `.\mvnw.cmd test` on Windows to verify routing stability, confirmation handling, and malformed-message rejection. [Smoke scripts](tests/) cover live RabbitMQ routing and the three-replica flow on isolated infrastructure. See the [Azure stack](deploy/azure/README.md).

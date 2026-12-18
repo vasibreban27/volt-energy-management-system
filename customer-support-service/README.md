@@ -2,6 +2,20 @@
 
 Answers common questions with eleven local rules and sends unmatched questions to an asynchronous Gemini worker. It also provides authenticated, persistent chat between clients and administrators. PostgreSQL stores questions, replies, conversations, and chat messages.
 
+## Two support workflows
+
+### Support assistant
+
+1. A user sends a question from the support page. The service validates the trimmed text and checks the local rules.
+2. A matching rule saves an answered message and returns it in the HTTP response. Other questions are saved with status `PENDING` and return HTTP `202` so the user can continue using the app while a worker handles the request.
+3. The worker stores a Gemini answer or an unavailable response. With the messaging profile enabled, the publisher sends the completed reply to RabbitMQ so the browser can update without refreshing the page.
+
+The stored question and answer let the frontend rebuild support history when the user returns or reconnects.
+
+### Live client–administrator chat
+
+The chat connects a client with administrators through `/ws/chat`. A client can start or continue their conversation. Administrators see a queue of client conversations ordered by recent activity and choose one to reply to. The service persists each message before broadcasting it and exposes HTTP endpoints to reload conversation history.
+
 ## Interfaces
 
 | Interface | Behavior |
@@ -14,7 +28,15 @@ Answers common questions with eleven local rules and sends unmatched questions t
 
 A client's first chat message can omit the conversation ID. The server derives the sender and role from the access token. Reusing the same client message ID for the same sender preserves the stored message ID. Browser requests use access cookies and CSRF for state-changing HTTP calls.
 
-The AI worker persists the answer, then the publisher posts `SUPPORT_REPLY` to `support.events` using `support.reply`. [WebSocket service](../websocket-service/README.md) delivers the response through `/ws/support`. The provider receives the question after email and phone redaction. Avoid entering sensitive account data into support questions.
+Completed assistant replies are published as `SUPPORT_REPLY` events on `support.events` with routing key `support.reply`. WebSocket service delivers them through `/ws/support`. The provider receives the question after email and phone redaction. See [WebSocket service](../websocket-service/README.md) for the delivery flow.
+
+## Stored data
+
+| Table | Use |
+| --- | --- |
+| `support_messages` | Questions, processing status, answers, answer source, and publication timestamp for assistant replies. |
+| `chat_conversations` | A client's conversation and last activity time for the administrator inbox. |
+| `chat_messages` | Persisted chat messages, sender details, and client-generated IDs for deduplication. |
 
 ## Structure
 
@@ -24,4 +46,6 @@ The AI worker persists the answer, then the publisher posts `SUPPORT_REPLY` to `
 
 Copy [`.env.example`](.env.example) to `.env`. Set PostgreSQL, JWT settings, data broker credentials, and allowed origins. Keep the `messaging` profile for realtime support replies. Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` to enable AI. The in-app unavailable response and local rules work without a provider key.
 
-Run `./mvnw test` or `.\mvnw.cmd test` on Windows. Integration tests use a disposable PostgreSQL database identified by `SUPPORT_TEST_DB_URL`, `SUPPORT_TEST_DB_USER`, and `SUPPORT_TEST_DB_PASSWORD`. The Gemini tests use a local HTTP stub. See the [gateway guide](../reverse-proxy/README.md) and [Azure stack](deploy/azure/README.md).
+The local API port is `8086` and the database host port is `5438`. For an integrated check, ask a support question as a client, then open a chat and reply from a separate administrator session.
+
+Run `./mvnw test` or `.\mvnw.cmd test` on Windows. Integration tests cover the support API, persisted replies, and chat. They use a disposable PostgreSQL database identified by `SUPPORT_TEST_DB_URL`, `SUPPORT_TEST_DB_USER`, and `SUPPORT_TEST_DB_PASSWORD`. The Gemini tests use a local HTTP stub. See the [gateway guide](../reverse-proxy/README.md) and [Azure stack](deploy/azure/README.md).

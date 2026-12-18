@@ -1,30 +1,48 @@
-# Energy Management System
+# Volt Energy Management System
 
 A distributed application for managing energy meters, tracking hourly consumption, and delivering overconsumption alerts. The Romanian-language web interface provides separate client and administrator workflows, including device management, consumption history, and live customer support.
 
 The repository contains the complete application, Docker Compose configuration, database migrations, test suites, and the GitLab CI/CD configuration used for its Azure deployment.
 
+## What users can do
+
+| Role | Workflow |
+| --- | --- |
+| Client | Register or sign in, manage a profile, inspect assigned meters, and review hourly consumption for a selected device and day. |
+| Client | Receive threshold alerts in the browser, ask the support assistant a question, or start a conversation with an administrator. |
+| Administrator | Create accounts, manage roles, register meters, and assign devices to clients. |
+| Administrator | Review alerts, reply to client conversations, and trigger an overconsumption demonstration for a device. |
+
 ## Components
 
-| Component | Responsibility |
+| Component | Role and practical use |
 | --- | --- |
-| [Auth service](auth-service/README.md) | Local and Google sign-in, session cookies, JWTs, and account lifecycle |
-| [User service](user-service/README.md) | User profiles, roles, search, and profile synchronization |
-| [Device service](device-service/README.md) | Device inventory, ownership, consumption thresholds, and device synchronization |
-| [Monitoring service](monitoring-service/README.md) | Measurement ingestion, hourly aggregation, and threshold alerts |
-| [Load-balancing service](load-balancing-service/README.md) | Routes measurements to monitoring queues by device ID |
-| [Simulator](simulator/README.md) | Generates synthetic measurements for discovered devices |
-| [WebSocket service](websocket-service/README.md) | Delivers alerts and asynchronous support replies to authenticated browsers |
-| [Customer support service](customer-support-service/README.md) | Rule-based and Gemini-assisted answers, plus live client–admin chat |
-| [Frontend](frontend/README.md) | React, TypeScript, and Vite application served by Nginx in Docker |
-| [Reverse proxy](reverse-proxy/README.md) | Traefik routes and local Docker Compose entry point |
-| [Messaging](messaging/README.md) | Separate RabbitMQ brokers for synchronization and runtime data |
+| [Auth service](auth-service/README.md) | Issues and renews browser sessions, supports local and Google sign-in, and coordinates account creation and deletion. Traefik consults it about access to protected routes. |
+| [User service](user-service/README.md) | Stores profiles, usernames, email addresses, and roles. It drives profile management and user search and supplies user identities for device assignment. |
+| [Device service](device-service/README.md) | Owns the meter inventory, owner assignments, and hourly energy thresholds. It publishes changes so telemetry services can track the latest device settings. |
+| [Monitoring service](monitoring-service/README.md) | Converts individual readings to hourly kWh totals, detects threshold breaches, and serves the chart and alert history. |
+| [Load-balancing service](load-balancing-service/README.md) | Routes measurements by device ID to dedicated queues. This gives each monitoring replica a defined share of devices and lets its queue buffer work during a restart. |
+| [Simulator](simulator/README.md) | Generates synthetic readings for active devices. Developers can exercise telemetry, charts, and alerts using the local stack. |
+| [WebSocket service](websocket-service/README.md) | Pushes consumption alerts and asynchronous support replies to eligible browsers as they arrive. |
+| [Customer support service](customer-support-service/README.md) | Answers common questions with local rules, processes optional Gemini replies asynchronously, and stores client–administrator conversations. |
+| [Frontend](frontend/README.md) | Provides the client and administrator interface. React and TypeScript implement the UI, which Nginx serves in Docker. |
+| [Reverse proxy](reverse-proxy/README.md) | Provides a single entry point for the UI, HTTP APIs, and WebSockets. Its Compose configuration assembles the local stack. |
+| [Messaging](messaging/README.md) | Provides separate RabbitMQ brokers for synchronization events and telemetry, alerts, and support replies. |
 
 ## Architecture
 
 Traefik serves the frontend and routes HTTP and WebSocket requests. Auth, user, device, monitoring, and customer support each own a PostgreSQL database. The three monitoring replicas share the monitoring database. User and device changes are written to transactional outboxes and distributed through the synchronization broker.
 
-Three simulator instances partition devices by ID and publish readings to the data broker. The load-balancing service assigns each device to a stable monitoring queue. Monitoring stores readings, aggregates hourly consumption, and publishes alerts. WebSocket service pushes alerts and asynchronous support replies to browsers. Live chat connects directly to customer support through Traefik.
+The local stack runs three simulator instances for telemetry generation and three monitoring replicas for ingestion and queries. Browser traffic includes HTTP, a notification channel for alerts and assistant replies, and a live chat connection to customer support through Traefik.
+
+### Follow a reading through the stack
+
+1. An administrator registers a meter, sets its hourly kWh threshold, and assigns it to a client. Device service persists the change and makes it available on the synchronization broker.
+2. A simulator instance discovers the device and publishes an interval reading. The load-balancing service selects one of three monitoring queues using the device UUID.
+3. The monitoring replica records the reading and updates the total for its UTC hour in one database transaction. A repeated reading with the same device ID and timestamp contributes only once.
+4. The consumption page requests the day's hourly values from monitoring. If an assigned device exceeds its threshold, monitoring records an alert and publishes it for WebSocket delivery. The browser can use the persisted alert history to recover messages after reconnecting.
+
+The shared monitoring database gives the three replicas a common view of consumption and alerts. Traefik distributes HTTP queries across the replicas independently of how RabbitMQ partitions incoming measurements.
 
 ![Local deployment topology](deployment-diagram.drawio.png)
 
@@ -64,6 +82,13 @@ Open [the application](http://localhost:8000). To create the first administrator
 
 The [gateway guide](reverse-proxy/README.md) covers local ports, persistent Docker volumes, startup validation, and troubleshooting.
 
+### Try the main workflows
+
+1. Register a local client account. In an administrator session, create a meter, assign it to the client, and set its threshold.
+2. Sign in as the client and open the device list. On the consumption page, select the device and UTC day. The simulator publishes readings at the configured interval. The local example uses ten minutes.
+3. To exercise the alert path on demand, use the overconsumption demo from the device's administrator detail page. Use a demo device because the generated reading enters the live measurement pipeline and changes the recorded total.
+4. Open support to ask a question or chat with an administrator. The local rules and live chat are available when the Gemini key is unset.
+
 ## Azure deployment with GitLab CI/CD
 
 The system was successfully deployed to an Ubuntu VM on Microsoft Azure using GitLab CI/CD. The Azure resources were deleted after the deployment to preserve student subscription credits. The original deployment configuration is included here for reference and reproduction.
@@ -81,3 +106,12 @@ The [Azure runbook](docs/azure-deployment.md) maps the historical settings to th
 - Run `npm ci`, `npm run lint`, and `npm run build` from `frontend`. Install Chromium with `npx playwright install chromium` and run `npm run test:e2e` to test desktop and mobile layouts.
 - From the root, run `python reverse-proxy/tests/docker-smoke.py` against isolated Docker resources. See the [gateway guide](reverse-proxy/README.md#verification) for the browser and alert scenarios.
 - See the [project review](docs/project-review.md) for known issues and follow-up improvements.
+
+## Repository history
+
+The application components began as independent GitLab repositories. Their histories are now under the corresponding directories in this monorepo. Use a directory path to inspect the evolution of one component.
+
+```sh
+git log --full-history -- auth-service/
+git log --full-history -- monitoring-service/
+```
