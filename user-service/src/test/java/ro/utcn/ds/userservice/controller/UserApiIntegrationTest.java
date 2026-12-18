@@ -2,7 +2,7 @@ package ro.utcn.ds.userservice.controller;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
+import ro.utcn.ds.userservice.support.TestJwtKeys;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 
@@ -299,7 +299,9 @@ class UserApiIntegrationTest {
                 .andExpect(status().isForbidden());
         for (String token : new String[]{
                 signedToken("SERVICE", "access", "auth-service", 60),
-                signedToken("SERVICE", "service", "auth-service", -60)}) {
+                signedToken("SERVICE", "service", "auth-service", -60),
+                // A service token meant for another service is rejected.
+                signedToken("SERVICE", "service", "auth-service", 60, "device-service")}) {
             mockMvc.perform(get("/api/users/by-email").param("email", "test@example.com")
                             .header("Authorization", "Bearer " + token))
                     .andExpect(status().isUnauthorized());
@@ -429,11 +431,16 @@ class UserApiIntegrationTest {
     }
 
     private String signedToken(String role, String type, String subject, int expiresIn) throws Exception {
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
-                .issuer("auth-service").subject(subject).claim("role", role).claim("token_type", type)
+        return signedToken(role, type, subject, expiresIn, "user-service");
+    }
+
+    private String signedToken(String role, String type, String subject, int expiresIn, String audience)
+            throws Exception {
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), new JWTClaimsSet.Builder()
+                .issuer("auth-service").subject(subject).audience(audience).claim("role", role).claim("token_type", type)
                 .issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(Instant.now().plusSeconds(expiresIn))).build());
-        jwt.sign(new MACSigner(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")));
+        jwt.sign(TestJwtKeys.signer());
         return jwt.serialize();
     }
 

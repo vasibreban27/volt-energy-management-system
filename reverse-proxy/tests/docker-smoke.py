@@ -1,7 +1,6 @@
 """Verify the complete Compose model on temporary volumes and unused ports."""
 
 import argparse
-import base64
 import json
 import os
 from pathlib import Path
@@ -15,6 +14,17 @@ import urllib.request
 
 from smoke import ROOT, command, free_port, verify_flow, bootstrap_admin, wait_until
 from account_deletion import verify_deletion
+
+
+def generate_rsa_key():
+    """Returns a Base64 PKCS#8 RSA key generated with Node.js, or None (auth-service then uses a temporary key)."""
+    node = shutil.which("node")
+    if not node:
+        return None
+    script = ("const {generateKeyPairSync}=require('crypto');"
+              "process.stdout.write(generateKeyPairSync('rsa',{modulusLength:2048})"
+              ".privateKey.export({type:'pkcs8',format:'der'}).toString('base64'))")
+    return subprocess.run([node, "-e", script], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def cleanup(compose, compose_file, prefix, resources):
@@ -67,7 +77,8 @@ def main():
     compose = ["docker", "compose", "-f", str(compose_file), "-p", prefix]
     gateway_port = free_port()
     origin = f"http://localhost:{gateway_port}"
-    jwt_secret = base64.b64encode(secrets.token_bytes(32)).decode()
+    # auth-service signs with this RSA key; the other services read its public key from the JWKS endpoint.
+    jwt_private_key = generate_rsa_key()
     db_password = secrets.token_urlsafe(24)
     try:
         if options.alerts_only:
@@ -103,12 +114,16 @@ def main():
             if name.endswith("-db"):
                 environment.update(POSTGRES_USER="verification", POSTGRES_PASSWORD=db_password)
             if name.endswith("-service") or name in {"monitoring-2", "monitoring-3"}:
-                environment.update(JWT_SECRET=jwt_secret, COOKIE_SECURE="false", SPRING_PROFILES_ACTIVE="dev",
+                environment.pop("JWT_SECRET", None)
+                environment.update(JWT_JWKS_URI="http://auth-service:8083/.well-known/jwks.json",
+                                   COOKIE_SECURE="false", SPRING_PROFILES_ACTIVE="dev",
                                    DB_USERNAME="verification", DB_PASSWORD=db_password, POSTGRES_USER="verification",
                                    POSTGRES_PASSWORD=db_password, CORS_ALLOWED_ORIGINS=origin, FRONTEND_BASE_URL=origin)
                 environment.pop("GOOGLE_CLIENT_ID", None)
                 environment.pop("GOOGLE_CLIENT_SECRET", None)
                 if name == "auth-service":
+                    environment.pop("JWT_JWKS_URI", None)
+                    environment.update(JWT_PRIVATE_KEY=jwt_private_key or "")
                     environment.update(ACCOUNT_DELETION_POLL_INTERVAL="500ms", ACCOUNT_DELETION_RETRY_DELAY="1s",
                                        ACCOUNT_DELETION_MAX_RETRY_DELAY="2s")
                 if name in {"user-service", "device-service", "monitoring-service", "monitoring-2", "monitoring-3"}:
@@ -175,7 +190,7 @@ def main():
                            "EMS_RABBIT_USER": broker["RABBITMQ_DEFAULT_USER"],
                            "EMS_RABBIT_PASSWORD": broker["RABBITMQ_DEFAULT_PASS"],
                            "EMS_TEST_USER_ID": user_id, "EMS_TEST_DEVICE_ID": device_id,
-                           "EMS_TEST_JWT_SECRET": jwt_secret,
+                           "EMS_TEST_JWT_PRIVATE_KEY": jwt_private_key,
                            "EMS_TEST_JWT_ISSUER": model["services"]["monitoring-service"]["environment"]["JWT_ISSUER"]}
             subprocess.run([shutil.which("node") or "node", str(ROOT / "reverse-proxy/tests/docker-alert-browser.mjs")],
                            env=environment, check=True)

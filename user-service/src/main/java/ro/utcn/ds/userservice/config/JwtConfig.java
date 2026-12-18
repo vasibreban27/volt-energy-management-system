@@ -9,7 +9,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -18,9 +17,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 
-import javax.crypto.spec.SecretKeySpec;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,16 +27,13 @@ public class JwtConfig {
     private final DefaultBearerTokenResolver headerTokenResolver = new DefaultBearerTokenResolver();
 
     @Bean
-    public JwtDecoder jwtDecoder(@Value("${app.jwt.secret}") String secret,
-                                 @Value("${app.jwt.issuer}") String issuer) {
-        byte[] key = Base64.getDecoder().decode(secret);
-        if (key.length < 32) {
-            throw new IllegalArgumentException("JWT_SECRET must contain at least 32 random bytes encoded as Base64.");
-        }
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
-                .macAlgorithm(MacAlgorithm.HS256).build();
+    public JwtDecoder jwtDecoder(@Value("${app.jwt.jwks-uri:}") String jwksUri,
+                          @Value("${app.jwt.public-key:}") String publicKey,
+                          @Value("${app.jwt.issuer}") String issuer,
+                          @Value("${spring.application.name}") String serviceName) {
+        NimbusJwtDecoder decoder = RsaJwtDecoders.create(jwksUri, publicKey);
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(issuer), this::validateApplicationClaims));
+                JwtValidators.createDefaultWithIssuer(issuer), jwt -> validateApplicationClaims(jwt, serviceName)));
         return decoder;
     }
 
@@ -56,12 +50,14 @@ public class JwtConfig {
         return this::resolveToken;
     }
 
-    private OAuth2TokenValidatorResult validateApplicationClaims(Jwt jwt) {
+    private OAuth2TokenValidatorResult validateApplicationClaims(Jwt jwt, String serviceName) {
         String role = jwt.getClaimAsString("role");
         String type = jwt.getClaimAsString("token_type");
         boolean valid = jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(Instant.now());
         if ("service".equals(type)) {
-            valid &= "SERVICE".equals(role) && "auth-service".equals(jwt.getSubject());
+            // A service token is only valid for the service named in its audience.
+            valid &= "SERVICE".equals(role) && "auth-service".equals(jwt.getSubject())
+                    && jwt.getAudience() != null && jwt.getAudience().contains(serviceName);
         } else {
             valid &= "access".equals(type) && ("ADMIN".equals(role) || "CLIENT".equals(role))
                     && isUserSubject(jwt.getSubject());

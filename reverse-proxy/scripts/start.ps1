@@ -16,7 +16,8 @@ $model = $configuration | ConvertFrom-Json
 $services = @('auth-service', 'user-service', 'device-service', 'monitoring-service', 'websocket-service', 'customer-support-service')
 foreach ($service in $services) {
     $environment = $model.services.$service.environment
-    $required = @('SERVER_PORT', 'JWT_SECRET', 'JWT_ISSUER')
+    $required = @('SERVER_PORT', 'JWT_ISSUER')
+    if ($service -ne 'auth-service') { $required += @('JWT_JWKS_URI') }
     if ($service -ne 'websocket-service') {
         $required += @('DB_URL', 'DB_USERNAME', 'DB_PASSWORD', 'SPRING_PROFILES_ACTIVE')
     }
@@ -52,10 +53,14 @@ foreach ($service in $services) {
         throw "$service requires the messaging profile for synchronization."
     }
 }
-$secrets = @($services | ForEach-Object { $model.services.$_.environment.JWT_SECRET } | Select-Object -Unique)
 $issuers = @($services | ForEach-Object { $model.services.$_.environment.JWT_ISSUER } | Select-Object -Unique)
-if ($secrets.Count -ne 1 -or -not $secrets[0] -or $issuers.Count -ne 1 -or -not $issuers[0]) {
-    throw 'All backend services must use the same JWT_SECRET and JWT_ISSUER.'
+if ($issuers.Count -ne 1 -or -not $issuers[0]) {
+    throw 'All backend services must use the same JWT_ISSUER.'
+}
+foreach ($service in $services | Where-Object { $_ -ne 'auth-service' }) {
+    if ($model.services.$service.environment.JWT_SECRET) {
+        throw "$service/.env still sets JWT_SECRET. Tokens are now RS256: remove it and set JWT_JWKS_URI."
+    }
 }
 $broker = $model.services.'sync-rabbitmq'.environment
 if ($model.services.'load-balancing-service'.environment.MONITORING_REPLICAS -ne '3') {

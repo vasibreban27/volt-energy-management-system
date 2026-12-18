@@ -2,7 +2,7 @@ package ro.utcn.ds.websocketservice;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
+import ro.utcn.ds.websocketservice.support.TestJwtKeys;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.rabbitmq.listener.simple.auto-startup=false",
         "spring.rabbitmq.dynamic=false",
         "logging.level.ro.utcn.ds.websocketservice.websocket=DEBUG",
-        "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+        "app.jwt.public-key=" + TestJwtKeys.PUBLIC_KEY,
         "app.jwt.issuer=auth-service"
 })
 class WebSocketHandshakeIntegrationTest {
@@ -106,11 +106,11 @@ class WebSocketHandshakeIntegrationTest {
     }
 
     private String token(UUID userId) throws Exception {
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), new JWTClaimsSet.Builder()
                 .issuer("auth-service").subject(userId.toString()).claim("role", "CLIENT")
                 .claim("token_type", "access").issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(Instant.now().plusSeconds(120))).build());
-        jwt.sign(new MACSigner(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")));
+        jwt.sign(TestJwtKeys.signer());
         return jwt.serialize();
     }
 }

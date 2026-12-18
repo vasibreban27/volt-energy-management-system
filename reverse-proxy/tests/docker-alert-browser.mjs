@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHmac } from 'node:crypto'
+import { createPrivateKey, createSign } from 'node:crypto'
 import { createRequire } from 'node:module'
 
 const require = createRequire(new URL('../../frontend/package.json', import.meta.url))
@@ -14,12 +14,15 @@ const userId = process.env.EMS_TEST_USER_ID
 const deviceId = process.env.EMS_TEST_DEVICE_ID
 const encoded = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 const now = Math.floor(Date.now() / 1000)
-const signingInput = `${encoded({ alg: 'HS256', typ: 'JWT' })}.${encoded({
+// Sign like auth-service (RS256) with the key the harness gave auth-service.
+const signingInput = `${encoded({ alg: 'RS256', typ: 'JWT' })}.${encoded({
   sub: userId, iss: process.env.EMS_TEST_JWT_ISSUER, role: 'CLIENT', token_type: 'access',
   iat: now, exp: now + 3600,
 })}`
-const signature = createHmac('sha256', Buffer.from(process.env.EMS_TEST_JWT_SECRET, 'base64'))
-  .update(signingInput).digest('base64url')
+const privateKey = createPrivateKey({
+  key: Buffer.from(process.env.EMS_TEST_JWT_PRIVATE_KEY, 'base64'), format: 'der', type: 'pkcs8',
+})
+const signature = createSign('RSA-SHA256').update(signingInput).sign(privateKey).toString('base64url')
 const token = `${signingInput}.${signature}`
 
 async function publishReading(deviceId, timestamp, energyKwh) {

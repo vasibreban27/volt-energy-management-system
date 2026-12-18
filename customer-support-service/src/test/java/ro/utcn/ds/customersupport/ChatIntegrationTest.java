@@ -2,7 +2,7 @@ package ro.utcn.ds.customersupport;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
+import ro.utcn.ds.customersupport.support.TestJwtKeys;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.datasource.url=${SUPPORT_TEST_DB_URL}",
         "spring.datasource.username=${SUPPORT_TEST_DB_USER}",
         "spring.datasource.password=${SUPPORT_TEST_DB_PASSWORD:}",
-        "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+        "app.jwt.public-key=" + TestJwtKeys.PUBLIC_KEY,
         "app.jwt.issuer=auth-service",
         "app.support.process-interval=1h",
         "spring.rabbitmq.dynamic=false"
@@ -140,11 +140,11 @@ class ChatIntegrationTest {
     }
 
     private String token(UUID id, String role) throws Exception {
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), new JWTClaimsSet.Builder()
                 .issuer("auth-service").subject(id.toString()).claim("role", role)
                 .claim("name", "Name " + role).claim("token_type", "access").issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(Instant.now().plusSeconds(120))).build());
-        jwt.sign(new MACSigner(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")));
+        jwt.sign(TestJwtKeys.signer());
         return jwt.serialize();
     }
 }

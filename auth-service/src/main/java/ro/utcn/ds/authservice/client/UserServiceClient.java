@@ -37,7 +37,7 @@ public class UserServiceClient {
         this.restClient = builder.baseUrl(baseUrl)
                 .requestInterceptor((request, body, execution) -> {
                     if (!request.getHeaders().containsHeader("Authorization")) {
-                        request.getHeaders().setBearerAuth(jwtService.createServiceToken());
+                        request.getHeaders().setBearerAuth(jwtService.createServiceToken("user-service"));
                     }
                     return execution.execute(request, body);
                 }).build();

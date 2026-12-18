@@ -14,7 +14,7 @@ public class DeviceServiceClient {
     public DeviceServiceClient(RestClient.Builder builder, JwtService jwtService,
                                @Value("${clients.device-service.base-url}") String baseUrl) {
         restClient = builder.baseUrl(baseUrl).requestInterceptor((request, body, execution) -> {
-            request.getHeaders().setBearerAuth(jwtService.createServiceToken());
+            request.getHeaders().setBearerAuth(jwtService.createServiceToken("device-service"));
             return execution.execute(request, body);
         }).build();
     }

@@ -7,7 +7,7 @@ import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
 public interface JwtService {
 
     /**
-     * Creates an HS256 access token containing the profile ID, email and role.
+     * Creates an RS256 access token containing the profile ID, email and role.
      * @param profile the authenticated profile
      * @return the signed access token
      */
@@ -15,9 +15,10 @@ public interface JwtService {
 
     /**
      * Creates a short-lived token for internal profile and device cleanup calls.
-     * @return a signed token with the internal SERVICE authority
+     * @param audience the service that accepts the token, for example {@code user-service}
+     * @return a signed token with the internal SERVICE authority, valid only for that audience
      */
-    String createServiceToken();
+    String createServiceToken(String audience);
 
     /**
      * Validates an application access token.

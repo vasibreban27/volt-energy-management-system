@@ -3,15 +3,13 @@ package ro.utcn.ds.authservice.service.impl;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import ro.utcn.ds.authservice.domain.enums.Role;
 import ro.utcn.ds.authservice.dto.response.UserProfileResponse;
+import ro.utcn.ds.authservice.security.JwtKeys;
 import ro.utcn.ds.authservice.service.JwtService;
 
-import javax.crypto.SecretKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
@@ -20,23 +18,23 @@ import java.util.UUID;
 @Service
 public class JwtServiceImpl implements JwtService {
 
-    private final SecretKey key;
+    private final JwtKeys keys;
     private final JwtParser parser;
     private final String issuer;
     private final Duration accessTokenTtl;
 
     public JwtServiceImpl(
-            @Value("${app.jwt.secret}") String secret,
+            JwtKeys keys,
             @Value("${app.jwt.issuer}") String issuer,
             @Value("${app.jwt.access-token-ttl}") Duration accessTokenTtl
     ) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        this.keys = keys;
         this.issuer = issuer;
         if (accessTokenTtl.isNegative() || accessTokenTtl.isZero()) {
             throw new IllegalArgumentException("Access-token lifetime must be positive.");
         }
         this.accessTokenTtl = accessTokenTtl;
-        this.parser = Jwts.parser().verifyWith(key).requireIssuer(issuer)
+        this.parser = Jwts.parser().verifyWith(keys.publicKey()).requireIssuer(issuer)
                 .require("token_type", "access").build();
     }
 
@@ -44,6 +42,7 @@ public class JwtServiceImpl implements JwtService {
     public String createAccessToken(UserProfileResponse profile) {
         Instant now = Instant.now();
         return Jwts.builder()
+                .header().keyId(keys.keyId()).and()
                 .issuer(issuer)
                 .subject(profile.id().toString())
                 .claim("email", profile.email())
@@ -53,7 +52,7 @@ public class JwtServiceImpl implements JwtService {
                 .claim("token_type", "access")
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
-                .signWith(key, Jwts.SIG.HS256)
+                .signWith(keys.privateKey(), Jwts.SIG.RS256)
                 .compact();
     }
 
@@ -64,23 +63,25 @@ public class JwtServiceImpl implements JwtService {
     }
 
     @Override
-    public String createServiceToken() {
+    public String createServiceToken(String audience) {
         Instant now = Instant.now();
         return Jwts.builder()
+                .header().keyId(keys.keyId()).and()
                 .issuer(issuer)
                 .subject("auth-service")
+                .audience().add(audience).and()
                 .claim("role", "SERVICE")
                 .claim("token_type", "service")
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusSeconds(60)))
-                .signWith(key, Jwts.SIG.HS256)
+                .signWith(keys.privateKey(), Jwts.SIG.RS256)
                 .compact();
     }
 
     @Override
     public Claims validateAccessToken(String token) {
         var signed = parser.parseSignedClaims(token);
-        if (!"HS256".equals(signed.getHeader().getAlgorithm())
+        if (!"RS256".equals(signed.getHeader().getAlgorithm())
                 || signed.getPayload().getExpiration() == null) {
             throw new IllegalArgumentException("Invalid access token.");
         }

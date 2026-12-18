@@ -53,7 +53,9 @@ app:
     file-path: ./logs
     archive-path: ./logs/archive
   jwt:
-    secret: ${JWT_SECRET}
+    # Public key of auth-service; Base64 X.509 JWT_PUBLIC_KEY pins one key instead (tests).
+    jwks-uri: ${JWT_JWKS_URI:}
+    public-key: ${JWT_PUBLIC_KEY:}
     issuer: ${JWT_ISSUER:auth-service}
 
   brokers:

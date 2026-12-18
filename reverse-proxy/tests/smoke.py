@@ -1,6 +1,5 @@
 """Exercise the real services and Traefik using disposable PostgreSQL databases."""
 
-import base64
 import http.cookiejar
 import json
 import os
@@ -183,12 +182,14 @@ def main():
         common = {
             **os.environ,
             "SPRING_PROFILES_ACTIVE": "smoke", "APP_ENVIRONMENT": "smoke",
-            "JWT_SECRET": base64.b64encode(secrets.token_bytes(32)).decode(), "JWT_ISSUER": "auth-service",
+            # auth-service signs with a temporary RSA key; the others read its public key from the JWKS endpoint.
+            "JWT_ISSUER": "auth-service",
             "JWT_ACCESS_TOKEN_TTL": "15m", "JWT_REFRESH_TOKEN_TTL": "7d", "COOKIE_SECURE": "false",
             "CORS_ALLOWED_ORIGINS": "http://localhost:5173", "DB_USERNAME": "verification", "DB_PASSWORD": password,
             "USER_SERVICE_BASE_URL": f"http://localhost:{ports['user-service']}",
             "DEVICE_SERVICE_BASE_URL": f"http://localhost:{ports['device-service']}",
             "USER_SERVICE_URL": f"http://localhost:{ports['user-service']}",
+            "JWT_JWKS_URI": f"http://localhost:{ports['auth-service']}/.well-known/jwks.json",
             "LOG_FILE_PATH": str(logs), "LOG_ARCHIVE_PATH": str(logs / "archive"),
             "APP_LOGGING_FILEPATH": str(logs), "APP_LOGGING_ARCHIVEPATH": str(logs / "archive"),
         }

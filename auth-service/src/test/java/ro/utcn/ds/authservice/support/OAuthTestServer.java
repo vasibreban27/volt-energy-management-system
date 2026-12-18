@@ -19,7 +19,6 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -154,11 +153,11 @@ public class OAuthTestServer implements AutoCloseable {
             send(exchange, 401, Map.of());
             return;
         }
-        var key = Keys.hmacShaKeyFor(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="));
-        var claims = Jwts.parser().verifyWith(key).requireIssuer("auth-service")
+        var claims = Jwts.parser().verifyWith(TestJwtKeys.KEYS.publicKey()).requireIssuer("auth-service")
                 .build().parseSignedClaims(authorization.substring(7)).getPayload();
         boolean service = "service".equals(claims.get("token_type"))
-                && "SERVICE".equals(claims.get("role")) && "auth-service".equals(claims.getSubject());
+                && "SERVICE".equals(claims.get("role")) && "auth-service".equals(claims.getSubject())
+                && claims.getAudience() != null && claims.getAudience().contains("user-service");
         boolean admin = "access".equals(claims.get("token_type")) && "ADMIN".equals(claims.get("role"));
         if (!service && !admin) {
             send(exchange, 403, Map.of());

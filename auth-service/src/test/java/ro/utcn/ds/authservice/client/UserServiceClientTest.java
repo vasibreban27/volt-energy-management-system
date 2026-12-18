@@ -36,7 +36,7 @@ class UserServiceClientTest {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         JwtService jwt = mock(JwtService.class);
-        when(jwt.createServiceToken()).thenReturn("test-service-token");
+        when(jwt.createServiceToken("user-service")).thenReturn("test-service-token");
         client = new UserServiceClient(builder, jwt, new ObjectMapper(), "http://users.test");
     }
 

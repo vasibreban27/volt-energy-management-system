@@ -2,7 +2,7 @@ package ro.utcn.ds.deviceservice.security;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
+import ro.utcn.ds.deviceservice.support.TestJwtKeys;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import jakarta.servlet.http.Cookie;
@@ -274,10 +274,11 @@ class DeviceAuthorizationIntegrationTest {
     }
 
     private String serviceBearer() throws Exception {
-        SignedJWT signed = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
-                .issuer("auth-service").subject("auth-service").claim("role", "SERVICE").claim("token_type", "service")
+        SignedJWT signed = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), new JWTClaimsSet.Builder()
+                .issuer("auth-service").subject("auth-service").audience("device-service")
+                .claim("role", "SERVICE").claim("token_type", "service")
                 .issueTime(Date.from(Instant.now())).expirationTime(Date.from(Instant.now().plusSeconds(60))).build());
-        signed.sign(new MACSigner(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")));
+        signed.sign(TestJwtKeys.signer());
         return "Bearer " + signed.serialize();
     }
 
@@ -294,11 +295,11 @@ class DeviceAuthorizationIntegrationTest {
     }
 
     private String token(String type, String role, String issuer, int seconds) throws Exception {
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), new JWTClaimsSet.Builder()
                 .issuer(issuer).subject(CLIENT.toString()).claim("role", role).claim("token_type", type)
                 .issueTime(Date.from(Instant.now().minusSeconds(5)))
                 .expirationTime(Date.from(Instant.now().plusSeconds(seconds))).build());
-        jwt.sign(new MACSigner(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")));
+        jwt.sign(TestJwtKeys.signer());
         return jwt.serialize();
     }
 }

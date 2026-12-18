@@ -36,7 +36,9 @@ app:
     max-retry-delay: ${ACCOUNT_DELETION_MAX_RETRY_DELAY:5m}
   environment: ${APP_ENVIRONMENT:dev}
   jwt:
-    secret: ${JWT_SECRET}
+    # Base64 PKCS#8 RSA private key. Optional locally (a temporary key is generated), required in prod.
+    private-key: ${JWT_PRIVATE_KEY:}
+    require-private-key: ${JWT_REQUIRE_PRIVATE_KEY:false}
     issuer: ${JWT_ISSUER}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL}
