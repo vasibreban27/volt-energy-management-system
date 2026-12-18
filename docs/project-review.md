@@ -6,6 +6,7 @@
 - Clicking an already selected conversation cleared the chat history. Selecting it again now preserves the visible messages.
 - The support API measured the raw question before trimming it. It now validates the normalized value, so whitespace cannot satisfy the two-character minimum.
 - Device form tests still used the previous threshold label. The browser checks now target the current label, which includes the hourly kWh unit.
+- The Docker browser test navigated to the login page while the second logout request was pending. It now waits for the application to return to login before testing the renamed account.
 - The root repository ignored application directories and documented a multi-repository setup. The applications, deploy templates, and tests are now regular files in the monorepo. The runtime auth log was excluded from the import.
 
 ## Open findings
