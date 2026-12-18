@@ -32,15 +32,15 @@ export default function AuthLayout({
               Mai puțină <span>energie.</span>
             </h1>
             <p className="story-description">
-              Energia casei tale, într-un singur loc.
-              <br /> Conectează-te la un mod mai simplu de a o gestiona.
+              Urmărește consumul fiecărui dispozitiv, primește alerte la depășirea pragului și
+              discută cu echipa de suport, toate într-un singur loc.
             </p>
             <div className="story-visual">
               <img
                 className="energy-home"
-                src="/images/energy-home-1024.webp"
-                srcSet="/images/energy-home-640.webp 640w, /images/energy-home-1024.webp 1024w"
-                sizes="(max-width: 700px) 90vw, 500px"
+                src="/images/energy-home-1254.webp"
+                srcSet="/images/energy-home-640.webp 640w, /images/energy-home-1024.webp 1024w, /images/energy-home-1254.webp 1254w"
+                sizes="(max-width: 850px) 100vw, 720px"
                 alt="Ilustrație a unei case inteligente cu panouri solare și stocare de energie"
                 width="1024"
                 height="1024"
@@ -51,20 +51,20 @@ export default function AuthLayout({
                   <BoltRounded />
                 </span>
                 <div>
-                  <strong>Conectat la viitor</strong>
-                  <small>Gândit pentru energia ta.</small>
+                  <strong>Monitorizare în timp real</strong>
+                  <small>Alerte la depășirea pragului orar</small>
                 </div>
               </div>
             </div>
             <div className="story-benefits">
               <span>
-                <InsightsOutlined /> Mai multă vizibilitate
+                <InsightsOutlined /> Consum orar detaliat
               </span>
               <span>
-                <EnergySavingsLeafOutlined /> Alegeri mai bune
+                <EnergySavingsLeafOutlined /> Praguri și alerte
               </span>
               <span>
-                <ShieldOutlined /> Acces sigur
+                <ShieldOutlined /> Acces securizat
               </span>
             </div>
           </section>

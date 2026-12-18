@@ -3,7 +3,7 @@
 .consumption-intro h2 { font-size: 17px; font-weight: 750; letter-spacing: -.3px; margin: 0 0 8px; }
 .consumption-intro p { font-size: 12px; line-height: 1.8; color: #77866a; margin: 0; }
 .consumption-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 28px 0 20px; }
-.consumption-control { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: #737f69; font-size: 10px; font-weight: 600; }
+.consumption-control { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: #737f69; font-size: 12px; font-weight: 600; }
 .consumption-control:first-child { flex: 1; min-width: 210px; max-width: 370px; }
 .consumption-control select, .consumption-date-input { height: 42px; border: 1px solid #dfe6d7; border-radius: 8px; background: white; color: #384a30; }
 .consumption-control select { width: 100%; padding: 8px 11px; font: inherit; font-size: 12px; cursor: pointer; }
@@ -20,10 +20,10 @@
 .consumption-panel-heading { display: flex; justify-content: space-between; align-items: start; gap: 14px; }
 .consumption-panel-heading h2 { margin: 8px 0 5px; font-size: 23px; letter-spacing: -.5px; }
 .consumption-panel-heading p { margin: 0; color: #829075; font-size: 12px; line-height: 1.8; }
-.consumption-period { flex-shrink: 0; padding: 8px 11px; border-radius: 20px; background: #f0f5e9; color: #547049; font-size: 10px; font-weight: 700; }
+.consumption-period { flex-shrink: 0; padding: 8px 11px; border-radius: 20px; background: #f0f5e9; color: #547049; font-size: 12px; font-weight: 700; }
 .consumption-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 26px 0; }
 .consumption-summary > div { min-width: 0; padding: 16px 18px; border: 1px solid #e6ebdf; border-radius: 10px; background: #f8faf5; }
-.consumption-summary span { display: block; margin-bottom: 8px; color: #819075; font-size: 10px; }
+.consumption-summary span { display: block; margin-bottom: 8px; color: #819075; font-size: 12px; }
 .consumption-summary strong { color: #345e3d; font-size: 21px; letter-spacing: -.5px; overflow-wrap: anywhere; }
 .consumption-summary small { color: #7c9075; font-size: 11px; font-weight: 600; }
 .consumption-figure { margin: 0; }
