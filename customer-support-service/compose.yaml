@@ -1,0 +1,53 @@
+name: customer-support-service
+services:
+  support-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT}:5432"
+    volumes:
+      - support-db-data:/var/lib/postgresql/data
+    networks: [support-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  customer-support-service:
+    image: customer-support-service:local
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      support-db:
+        condition: service_healthy
+      data-rabbitmq:
+        condition: service_healthy
+      websocket-service:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT}:${SERVER_PORT}"
+    networks: [support-data, sd-proxy]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8086/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+volumes:
+  support-db-data:
+    external: true
+    name: customer-support-service_support-db-data
+
+networks:
+  support-data:
+    driver: bridge
+  sd-proxy:
+    external: true
