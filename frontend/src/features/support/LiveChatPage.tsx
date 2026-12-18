@@ -75,8 +75,19 @@ export default function LiveChatPage() {
       channel.onmessage = (event) => {
         if (!active || socket.current !== channel) return
         try {
-          const data = JSON.parse(event.data) as { type: string; message?: ChatMessage }
-          if (data.type === 'chat.error') { setError('Mesajul nu a putut fi trimis.'); setPending([]); return }
+          const data = JSON.parse(event.data) as { type: string; message?: ChatMessage; clientMessageId?: string }
+          if (data.type === 'chat.error') {
+            setError('Mesajul nu a putut fi trimis.')
+            const failedId = data.clientMessageId
+            if (!failedId) { setPending([]); return }
+            // Drop only the rejected message and give its text back so it can be sent again.
+            setPending((items) => {
+              const failed = items.find((item) => item.clientMessageId === failedId)
+              if (failed) setDraft((current) => current || failed.body)
+              return items.filter((item) => item.clientMessageId !== failedId)
+            })
+            return
+          }
           if (data.type !== 'chat.message' || !data.message?.id || !data.message?.conversationId) return
           const message = data.message
           setPending((items) => items.filter((item) => item.clientMessageId !== message.clientMessageId))

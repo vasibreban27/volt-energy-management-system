@@ -61,9 +61,7 @@
 
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
             <charset>UTF-8</charset>
-            <pattern>{"environment":"${ENVIRONMENT}","appName":"${APP_NAME}","traceId":"%X{traceId:-}"} %d{yyyy-MM-dd
-                HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n%ex
-            </pattern>
+            <pattern>{"environment":"${ENVIRONMENT}","appName":"${APP_NAME}","traceId":"%X{traceId:-}"} %d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n%ex</pattern>
         </encoder>
     </appender>
 
@@ -86,9 +84,7 @@
 
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
             <charset>UTF-8</charset>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [environment=${ENVIRONMENT}, appName=${APP_NAME},
-                traceId=%X{traceId:-}] %logger{36} - %msg%n%ex
-            </pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [environment=${ENVIRONMENT}, appName=${APP_NAME}, traceId=%X{traceId:-}] %logger{36} - %msg%n%ex</pattern>
         </encoder>
     </appender>
 

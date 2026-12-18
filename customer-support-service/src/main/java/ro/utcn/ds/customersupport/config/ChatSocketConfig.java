@@ -18,6 +18,7 @@ public class ChatSocketConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(handler, "/ws/chat").setAllowedOrigins(origins.split(","));
+        registry.addHandler(handler, "/ws/chat").setAllowedOrigins(java.util.Arrays.stream(origins.split(","))
+                .map(String::strip).filter(origin -> !origin.isEmpty()).toArray(String[]::new));
     }
 }

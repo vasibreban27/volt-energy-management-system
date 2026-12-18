@@ -13,10 +13,13 @@ import java.security.MessageDigest;
 
 /** Enforces the auth-service double-submit token for requests authenticated with its cookie. */
 final class CookieCsrfGuardFilter extends OncePerRequestFilter {
+    private static final java.util.Set<String> SAFE_METHODS = java.util.Set.of("GET", "HEAD", "OPTIONS", "TRACE");
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        if ("POST".equals(request.getMethod()) && cookie(request, "access_token") != null) {
+        // Every state-changing method needs the token, not only POST.
+        if (!SAFE_METHODS.contains(request.getMethod()) && cookie(request, "access_token") != null) {
             String expected = cookie(request, "XSRF-TOKEN");
             String actual = request.getHeader("X-XSRF-TOKEN");
             if (expected == null || actual == null || !MessageDigest.isEqual(

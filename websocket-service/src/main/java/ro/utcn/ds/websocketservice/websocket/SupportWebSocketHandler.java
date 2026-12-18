@@ -63,10 +63,10 @@ public class SupportWebSocketHandler extends TextWebSocketHandler {
                     continue;
                 }
                 connected.session().sendMessage(new TextMessage(json));
-                log.debug("Delivered alert to userId={} sessionId={}", userId, entry.getKey());
+                log.debug("Delivered support reply to userId={} sessionId={}", userId, entry.getKey());
             } catch (IOException | RuntimeException exception) {
                 connections.remove(entry.getKey());
-                log.warn("Could not deliver alert to userId={}: {}", userId, exception.getMessage());
+                log.warn("Could not deliver support reply to userId={}: {}", userId, exception.getMessage());
             }
         }
         if (connections.isEmpty()) sessions.remove(userId, connections);

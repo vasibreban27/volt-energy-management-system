@@ -49,8 +49,10 @@ public class ChatSocketHandler extends TextWebSocketHandler {
             session.close(CloseStatus.POLICY_VIOLATION);
             return;
         }
+        String requestedMessageId = null;
         try {
             var data = mapper.readTree(input.getPayload());
+            requestedMessageId = data.path("clientMessageId").asText(null);
             if (!"chat.send".equals(data.path("type").asText())) throw new IllegalArgumentException("Unsupported event");
             String body = data.path("body").asText("");
             UUID clientMessageId = UUID.fromString(data.path("clientMessageId").asText());
@@ -66,8 +68,15 @@ public class ChatSocketHandler extends TextWebSocketHandler {
             }
         } catch (Exception exception) {
             log.debug("Rejected chat message from {}: {}", sender, exception.getMessage());
-            session.sendMessage(new TextMessage(mapper.writeValueAsString(Map.of(
-                    "type", "chat.error", "message", "Mesajul nu a putut fi trimis."))));
+            var error = new java.util.LinkedHashMap<String, Object>();
+            error.put("type", "chat.error");
+            error.put("message", "Mesajul nu a putut fi trimis.");
+            // Lets the browser mark only the rejected message as failed.
+            if (requestedMessageId != null) error.put("clientMessageId", requestedMessageId);
+            // Send through the thread-safe decorator; a broadcast may be writing to this session concurrently.
+            var connections = sessions.get(sender);
+            Connected connected = connections == null ? null : connections.get(session.getId());
+            (connected == null ? session : connected.socket()).sendMessage(new TextMessage(mapper.writeValueAsString(error)));
         }
     }
 

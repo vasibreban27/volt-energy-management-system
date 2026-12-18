@@ -19,7 +19,9 @@ public class WebSocketConfig implements WebSocketConfigurer {
                            @Value("${app.allowed-origins}") String allowedOrigins) {
         this.handler = handler;
         this.supportHandler = supportHandler;
-        this.allowedOrigins = allowedOrigins.split(",");
+        // Trim so "a, b" allows origin b as well.
+        this.allowedOrigins = java.util.Arrays.stream(allowedOrigins.split(","))
+                .map(String::strip).filter(origin -> !origin.isEmpty()).toArray(String[]::new);
     }
 
     @Override
