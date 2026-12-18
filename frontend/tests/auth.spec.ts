@@ -189,7 +189,9 @@ test('session renewal continues after failed logout and redirects if refresh exp
   await expect(page.getByRole('alert')).toBeVisible()
   const initialRefreshes = api.calls.filter((call) => call.path === 'refresh').length
   await page.clock.fastForward(1700)
-  await expect.poll(() => api.calls.filter((call) => call.path === 'refresh').length).toBe(initialRefreshes + 1)
+  // The installed clock keeps running in real time, so a refresh may already be due when the
+  // count is taken; what matters is that renewal keeps going after the failed logout.
+  await expect.poll(() => api.calls.filter((call) => call.path === 'refresh').length).toBeGreaterThan(initialRefreshes)
   await expect(page.getByRole('heading', { name: 'Bine ai venit, Andrei.' })).toBeVisible()
   api.setAuthenticated(false)
   await page.clock.fastForward(1700)
