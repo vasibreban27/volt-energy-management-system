@@ -10,6 +10,7 @@ import FormField from '../../../components/FormField'
 import GoogleAuthButton from '../components/GoogleAuthButton'
 import { useAuth } from '../authContext'
 import { authErrorMessage } from '../authApi'
+import { redirectTarget } from '../../../routes/redirect'
 import type { FieldErrors } from '../validation'
 
 export default function LoginPage() {
@@ -41,7 +42,7 @@ export default function LoginPage() {
     setBusy(true)
     try {
       await login({ username: username.trim(), password })
-      navigate('/', { replace: true })
+      navigate(redirectTarget(location.state), { replace: true })
     } catch (cause) {
       setError(authErrorMessage(cause, 'login'))
     } finally {

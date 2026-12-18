@@ -10,9 +10,14 @@
   font-size: 14px;
   --green: #24563e;
   --green-dark: #183e2c;
-  --muted: #747e77;
+  /* #5f6962 keeps body text above the 4.5:1 WCAG contrast ratio on white. */
+  --muted: #5f6962;
   --line: #e4e8e0;
+  /* Focus rings need at least 3:1 against the background. */
+  --focus-ring: #2f7a55;
 }
+
+.page-loading { display: flex; align-items: center; gap: 10px; padding: 32px; color: var(--muted); font-size: 13px; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
@@ -317,12 +322,12 @@ svg.MuiSvgIcon-root { font-size: 20px; }
 }
 
 .header-profile-link { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; border-radius: 24px; }
-.header-profile-link:focus-visible { outline: 3px solid #b3c7a2; outline-offset: 5px; }
+.header-profile-link:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 5px; }
 .username-text { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-role { margin-bottom: 24px; }
 .resource-search { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; margin: 0 0 22px; }
 .resource-search > input { flex: 1; min-width: 0; min-height: 46px; padding: 11px 13px; border: 1px solid #dce4d3; border-radius: 8px; background: white; color: #405836; font: inherit; font-size: 12px; }
-.resource-search > input:focus-visible { outline: 3px solid #b3c7a2; outline-offset: 2px; }
+.resource-search > input:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .resource-search > button { flex-shrink: 0; min-height: 46px; }
 .resource-search .button { width: auto; padding: 10px 14px; font-size: 12px; }
 @media (max-width: 680px) { .resource-search > input { font-size: 16px; } }

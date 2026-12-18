@@ -5,9 +5,15 @@ let refreshRequest: Promise<AuthResponse> | null = null
 let restoreRequest: Promise<AuthUser | null> | null = null
 
 export function refreshSession() {
-  // Refresh tokens rotate; concurrent refreshes would revoke the token family.
+  // Refresh tokens rotate, and the server treats reuse of a rotated token as theft and ends the
+  // session. One refresh at a time per tab, and the Web Locks API serializes tabs: a tab that waits
+  // sends the refresh cookie the previous tab just received.
   if (!refreshRequest) {
-    refreshRequest = post<AuthResponse>('/api/auth/refresh').finally(() => {
+    const refresh = () => post<AuthResponse>('/api/auth/refresh')
+    const locked = typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks.request('volt-session-refresh', refresh)
+      : refresh()
+    refreshRequest = locked.finally(() => {
       refreshRequest = null
     })
   }

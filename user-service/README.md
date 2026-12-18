@@ -22,7 +22,7 @@ Owns user profiles, usernames, email addresses, and roles. It provides self-serv
 
 ## Data and synchronization
 
-The `users` table enforces unique usernames and email addresses and stores the profile's role. Flyway manages the schema and supplies sample profiles for local initialization.
+The `users` table stores the profile's role and enforces unique usernames and email addresses regardless of letter case (`Ana@x.ro` and `ana@x.ro` are the same address). Emails are stored in lower case. Flyway manages the schema in `db/migration`. The sample profiles live in `db/seed` and load only with the `dev` profile, so production databases never receive demo data.
 
 1. A PostgreSQL trigger records profile inserts, updates, and deletions in `user_sync_outbox` as part of the database transaction.
 2. The publisher sends each pending entry to `sync.events` with the routing key `user.changed`. The message carries the event ID, event type, and profile UUID.
@@ -36,7 +36,7 @@ The REST API serves profile data. The synchronization payload is limited to the 
 
 ## Configuration and verification
 
-Copy [`.env.example`](.env.example) to `.env`. Set PostgreSQL credentials, use the shared JWT settings, and configure `SYNC_RABBITMQ_HOST`, `SYNC_RABBITMQ_PORT`, and broker credentials. Include `messaging` in the active profile for the integrated stack. The internal Compose names are `user-db` and `sync-rabbitmq`.
+Copy [`.env.example`](.env.example) to `.env`. Set PostgreSQL credentials, set `JWT_ISSUER` and `JWT_JWKS_URI`, and configure `SYNC_RABBITMQ_HOST`, `SYNC_RABBITMQ_PORT`, and broker credentials. Include `messaging` in the active profile for the integrated stack. The internal Compose names are `user-db` and `sync-rabbitmq`.
 
 Match `DB_USERNAME` and `DB_PASSWORD` to the PostgreSQL credentials configured with `POSTGRES_USER` and `POSTGRES_PASSWORD`. The local PostgreSQL port is `5434`, while the service listens on `8081`.
 

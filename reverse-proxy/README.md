@@ -19,7 +19,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 docker compose ps
 ```
 
-The script verifies the shared settings, creates external Docker networks and named volumes as needed, and starts services in stages. It applies [low-memory settings](compose.low-memory.yaml) when Docker has less than 4 GiB available. Pass `-NoBuild` to reuse current local images. Use `docker compose stop` to stop the stack. Use the same volume names when restarting to retain data.
+The script verifies the shared settings (one `JWT_ISSUER`, a `JWT_JWKS_URI` in every service except auth, no leftover `JWT_SECRET`), creates external Docker networks and named volumes as needed, and starts services in stages. It applies [low-memory settings](compose.low-memory.yaml) when Docker has less than 4 GiB available. Pass `-NoBuild` to reuse current local images. Use `docker compose stop` to stop the stack. Use the same volume names when restarting to retain data.
 
 ## Gateway routes
 
@@ -33,7 +33,7 @@ The script verifies the shared settings, creates external Docker networks and na
 | `/api/support/*`, `/ws/chat` | Customer support |
 | `/ws/alerts`, `/ws/support` | WebSocket service |
 
-The [gateway configuration](config/dynamic.yaml) contains the routing rules, internal target URLs, and ForwardAuth middleware. The [Azure proxy configuration](deploy/azure/dynamic.yaml) contains the deployment-specific version.
+The [gateway configuration](config/dynamic.yaml) contains the routing rules, internal target URLs, and ForwardAuth middleware. `POST /api/auth/login` and `/api/auth/register` have their own router with a rate limit of 20 requests per minute per client IP (burst 10). Monitoring replicas are health-checked, so a stopped replica stops receiving requests. The [Azure proxy configuration](deploy/azure/dynamic.yaml) contains the deployment-specific version.
 
 | Local endpoint | Address |
 | --- | --- |
@@ -47,7 +47,7 @@ Local published ports bind to loopback. Backend and database ports are listed in
 
 ## First administrator
 
-Register a local account, run `.\scripts\promote-admin.ps1 -Username your.username`, then sign out and back in. The Flyway seed data includes sample profiles and devices. Use the normal registration and administrator workflows to create sign-in accounts.
+Register a local account, run `.\scripts\promote-admin.ps1 -Username your.username`, then sign out and back in. With the `dev` profile, the Flyway seed data includes sample profiles and devices. Use the normal registration and administrator workflows to create sign-in accounts.
 
 ## Verification
 
@@ -63,4 +63,4 @@ docker compose logs --tail=50 reverse-proxy auth-service
 
 The status output shows the services and their health. A response from the CSRF endpoint confirms that the gateway can reach auth-service. Use the dashboard and router configuration to trace requests to other targets.
 
-For a service reporting unhealthy, inspect `docker compose logs <service>`. After changing the front-end Google OAuth origin, rebuild the frontend image. For permission issues, verify the current user role, shared JWT settings, and CSRF header on cookie-authenticated changes.
+For a service reporting unhealthy, inspect `docker compose logs <service>`. After changing the front-end Google OAuth origin, rebuild the frontend image. For permission issues, verify the current user role (a changed role needs a new sign-in), the JWT issuer and JWKS URL, and CSRF header on cookie-authenticated changes.

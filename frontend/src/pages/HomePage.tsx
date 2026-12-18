@@ -39,7 +39,15 @@ export default function HomePage() {
               {action.label} <ArrowForwardRounded />
             </Link>
           </div>
-          <img src="/images/energy-home.png" alt="" width="1024" height="1024" />
+          <img
+            src="/images/energy-home-1024.webp"
+            srcSet="/images/energy-home-640.webp 640w, /images/energy-home-1024.webp 1024w"
+            sizes="(max-width: 700px) 90vw, 480px"
+            alt=""
+            width="1024"
+            height="1024"
+            loading="lazy"
+          />
         </section>
         <section className="profile-card" aria-labelledby="profile-title">
           <div className="section-heading">

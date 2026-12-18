@@ -34,6 +34,8 @@ The shared navigation provides profile access and a notification panel. The rout
 - **Consumption and notifications.** The chart loads hourly aggregates over HTTP. The notification panel receives live overconsumption alerts on `/ws/alerts` and reconciles them with recent alert history.
 - **Support and chat.** The assistant submits questions over HTTP and receives asynchronous replies on `/ws/support`. Live client–administrator conversations use `/ws/chat` and load their stored messages over HTTP.
 
+Administrator and support pages load on first use, so clients download a smaller bundle. Rendering errors show a recovery screen instead of a blank page. After sign-in, the app returns to the page that required it. Tabs take turns refreshing the session (Web Locks API), so two open tabs cannot invalidate each other's refresh token.
+
 ## Development
 
 Use Node.js 22, version 22.12 or later within that release line. From this directory:
@@ -66,4 +68,4 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright mocks API and WebSocket contracts for browser workflows. For browser tests against real services, use the [gateway smoke harness](../reverse-proxy/README.md#verification). See the [Azure build configuration](deploy/azure/README.md) for historical deployment settings.
+Playwright mocks API and WebSocket contracts for browser workflows, so CI runs it without a backend. The production image serves the build through Nginx with a Content Security Policy and other security headers, gzip, and long-lived caching for hashed assets. It needs the `VITE_GOOGLE_AUTH_BASE_URL` build argument. For browser tests against real services, use the [gateway smoke harness](../reverse-proxy/README.md#verification). See the [Azure build configuration](deploy/azure/README.md) for historical deployment settings.

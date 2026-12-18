@@ -26,7 +26,7 @@ The service runs a single replica because its WebSocket sessions are held in mem
 
 ## Configuration and verification
 
-Copy [`.env.example`](.env.example) to `.env`. Configure the shared JWT secret and issuer, the RabbitMQ data broker credentials, and the allowed public origin. Run through the [gateway](../reverse-proxy/README.md) at `ws://localhost:8000` for local Compose.
+Copy [`.env.example`](.env.example) to `.env`. Configure `JWT_ISSUER` and `JWT_JWKS_URI` (auth-service's public key), the RabbitMQ data broker credentials, and the allowed public origin. Run through the [gateway](../reverse-proxy/README.md) at `ws://localhost:8000` for local Compose.
 
 `config` contains security, RabbitMQ, and handshake configuration. `messaging` consumes events, and `websocket` tracks sessions and delivers messages.
 

@@ -1,4 +1,5 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { lazy, Suspense } from 'react'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import type { ReactNode } from 'react'
 import Brand from '../components/Brand'
 import AppLayout from '../components/layout/AppLayout'
@@ -12,14 +13,33 @@ import DevicesPage from '../features/devices/pages/DevicesPage'
 import ConsumptionPage from '../features/consumption/pages/ConsumptionPage'
 import DeviceDetailPage from '../features/devices/pages/DeviceDetailPage'
 import DeviceEditPage from '../features/devices/pages/DeviceEditPage'
-import AdminUsersPage from '../features/users/pages/AdminUsersPage'
-import AdminUserFormPage from '../features/users/pages/AdminUserFormPage'
-import AdminUserDetailPage from '../features/users/pages/AdminUserDetailPage'
-import AdminDevicesPage from '../features/devices/pages/AdminDevicesPage'
-import AdminDeviceFormPage from '../features/devices/pages/AdminDeviceFormPage'
-import AdminDeviceDetailPage from '../features/devices/pages/AdminDeviceDetailPage'
-import SupportPage from '../features/support/SupportPage'
-import LiveChatPage from '../features/support/LiveChatPage'
+import { redirectTarget } from './redirect'
+
+// Administrator and support screens load on first use, so clients do not download them up front.
+const AdminUsersPage = lazy(() => import('../features/users/pages/AdminUsersPage'))
+const AdminUserFormPage = lazy(() => import('../features/users/pages/AdminUserFormPage'))
+const AdminUserDetailPage = lazy(() => import('../features/users/pages/AdminUserDetailPage'))
+const AdminDevicesPage = lazy(() => import('../features/devices/pages/AdminDevicesPage'))
+const AdminDeviceFormPage = lazy(() => import('../features/devices/pages/AdminDeviceFormPage'))
+const AdminDeviceDetailPage = lazy(() => import('../features/devices/pages/AdminDeviceDetailPage'))
+const SupportPage = lazy(() => import('../features/support/SupportPage'))
+const LiveChatPage = lazy(() => import('../features/support/LiveChatPage'))
+
+function PageLoading() {
+  return (
+    <p className="page-loading" role="status">
+      <span className="spinner spinner--green" /> Se încarcă…
+    </p>
+  )
+}
+
+function LazyOutlet() {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <Outlet />
+    </Suspense>
+  )
+}
 
 function SessionStatus() {
   const { status, sessionError, retry } = useAuth()
@@ -48,21 +68,24 @@ function SessionStatus() {
 
 function PublicOnly({ children }: { children: ReactNode }) {
   const { status } = useAuth()
+  const location = useLocation()
   if (status === 'checking') return <SessionStatus />
-  if (status === 'authenticated') return <Navigate to="/" replace />
+  if (status === 'authenticated') return <Navigate to={redirectTarget(location.state)} replace />
   return children
 }
 
 function ProtectedRoute() {
   const { status } = useAuth()
+  const location = useLocation()
   if (status === 'checking' || status === 'error') return <SessionStatus />
-  if (status === 'anonymous') return <Navigate to="/login" replace />
+  // Remember the requested page (for example a link from an alert) to return to it after sign-in.
+  if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location }} />
   return <AppLayout />
 }
 
 function AdminRoute() {
   const { user } = useAuth()
-  return user?.role === 'ADMIN' ? <Outlet /> : <Navigate to="/" replace />
+  return user?.role === 'ADMIN' ? <LazyOutlet /> : <Navigate to="/" replace />
 }
 
 export default function AppRoutes() {
@@ -90,8 +113,10 @@ export default function AppRoutes() {
         <Route path="profile" element={<MyProfilePage />} />
         <Route path="devices" element={<DevicesPage />} />
         <Route path="consumption" element={<ConsumptionPage />} />
-        <Route path="support" element={<SupportPage />} />
-        <Route path="chat" element={<LiveChatPage />} />
+        <Route element={<LazyOutlet />}>
+          <Route path="support" element={<SupportPage />} />
+          <Route path="chat" element={<LiveChatPage />} />
+        </Route>
         <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
         <Route path="devices/:deviceId/edit" element={<DeviceEditPage />} />
         <Route element={<AdminRoute />}>

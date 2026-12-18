@@ -1,6 +1,6 @@
 # Device Service
 
-Owns the energy-meter inventory, hourly consumption thresholds, and account assignments. Administrators manage all devices and ownership. Clients read and edit devices currently assigned to them.
+Owns the energy-meter inventory, hourly consumption thresholds, and account assignments. Administrators manage all devices, thresholds and ownership. Clients read devices currently assigned to them and can edit their name, description and address. Only an administrator can change the threshold; a client request that changes it gets HTTP 403.
 
 ## From inventory to monitoring
 
@@ -36,7 +36,7 @@ Owns the energy-meter inventory, hourly consumption thresholds, and account assi
 
 ## Configuration and verification
 
-Copy [`.env.example`](.env.example) to `.env`. Configure PostgreSQL, the shared JWT issuer and secret, `USER_SERVICE_URL`, and the synchronization broker credentials. Include `messaging` in the active Spring profiles for the integrated stack.
+Copy [`.env.example`](.env.example) to `.env`. Configure PostgreSQL, `JWT_ISSUER`, `JWT_JWKS_URI` (auth-service's public key), `USER_SERVICE_URL`, and the synchronization broker credentials. Include `messaging` in the active Spring profiles for the integrated stack. Demo devices in `db/seed` load only with the `dev` profile.
 
 The local API port is `8082` and the database host port is `5435`. For an end-to-end check, create a device as an administrator, assign it to a client, and confirm the client can see it after signing in. The synchronization broker and monitoring replica handle readings for that device once its state has propagated.
 

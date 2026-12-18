@@ -230,7 +230,7 @@
   color: #405836;
 }
 .admin-select-field select:focus-visible {
-  outline: 3px solid #b3c7a2;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .admin-select-field select[aria-invalid='true'] {

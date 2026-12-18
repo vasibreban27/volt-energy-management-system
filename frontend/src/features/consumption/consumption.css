@@ -10,7 +10,7 @@
 .consumption-date-input { display: flex; align-items: center; gap: 7px; padding: 0 10px; }
 .consumption-date-input svg.MuiSvgIcon-root { font-size: 17px; color: #829475; }
 .consumption-date-input input { min-width: 0; border: 0; background: transparent; color: #384a30; font-size: 12px; outline: 0; }
-.consumption-control select:focus-visible, .consumption-date-input:focus-within, .consumption-refresh:focus-visible { outline: 3px solid #a9bf93; outline-offset: 2px; }
+.consumption-control select:focus-visible, .consumption-date-input:focus-within, .consumption-refresh:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .consumption-refresh { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border: 1px solid #dfe6d7; border-radius: 8px; background: white; color: #76896b; }
 .consumption-refresh:hover { background: #eff4e8; color: var(--green); }
 .consumption-device-link { margin: 0 0 13px auto; font-size: 11px; font-weight: 700; text-decoration: none; }

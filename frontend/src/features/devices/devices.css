@@ -80,7 +80,7 @@
   cursor: pointer;
 }
 .device-select select:focus-visible {
-  outline: 3px solid #a9bf93;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .device-refresh,

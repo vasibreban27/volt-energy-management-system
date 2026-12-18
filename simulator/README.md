@@ -15,7 +15,7 @@ The generated values represent kWh consumed in one interval. The generator align
 3. Generate one deterministic kWh reading per owned device for the current aligned interval.
 4. Publish to `meter.readings.exchange` with routing key `meter.readings`. The [load-balancing service](../load-balancing-service/README.md) routes the reading to monitoring.
 
-An instance owns a device when `floorMod(deviceId.hashCode(), instanceCount)` equals its zero-based index. Local Compose runs three instances with explicit indexes. In Azure, Swarm task slots supplied the indexes. Samples use Unix milliseconds and energy consumed during the interval. Time spent offline is left as missing data. If a publish fails during a run, the simulator retains that sample in memory and retries it on a later pass.
+An instance owns a device when `floorMod(deviceId.hashCode(), instanceCount)` equals its zero-based index. Local Compose runs three instances with explicit indexes. In Azure, Swarm task slots supplied the indexes. Samples use Unix milliseconds and energy consumed during the interval. Time spent offline is left as missing data. Within a running process no slot is skipped: if a publish fails or a run is delayed, the next run publishes every missed slot in order, up to 36 slots (six hours at the default interval). The values are deterministic, so a resent slot carries the same reading and monitoring deduplicates it.
 
 A reading uses the same contract as the rest of the measurement pipeline.
 

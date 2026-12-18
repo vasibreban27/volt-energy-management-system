@@ -1,6 +1,6 @@
 # Monitoring Service
 
-Persists energy readings, aggregates hourly consumption, and generates threshold alerts. Three replicas consume separate RabbitMQ queues and share one PostgreSQL database. The local Compose stack configures the instances individually. Azure Swarm derived queue names from task slots.
+Persists energy readings, aggregates hourly consumption, and generates threshold alerts. Three replicas consume separate RabbitMQ queues and share one PostgreSQL database. Each replica must be given its queue in `INGEST_QUEUE` (`ingest.monitoring.<n>`); it refuses to start without one and declares that queue itself, so it can start before the router. The local Compose stack configures the instances individually. Azure Swarm derives the queue names from task slots.
 
 ## What monitoring provides
 
@@ -46,7 +46,7 @@ The administrator demo publishes a synthetic reading through the normal ingestio
 
 ## Configuration and verification
 
-The code is organized into controllers, services, repositories, domain objects, and RabbitMQ consumers and publishers. Copy [`.env.example`](.env.example) to `.env` and configure PostgreSQL, both brokers, shared JWT settings, and the `messaging` profile. The [integrated stack](../reverse-proxy/README.md) supplies a distinct `INGEST_QUEUE` per replica. For a service process outside Docker, the PostgreSQL host port is 5437 and the RabbitMQ AMQP ports are 5672 and 5673.
+The code is organized into controllers, services, repositories, domain objects, and RabbitMQ consumers and publishers. Copy [`.env.example`](.env.example) to `.env` and configure PostgreSQL, both brokers, `JWT_ISSUER` and `JWT_JWKS_URI`, and the `messaging` profile. The [integrated stack](../reverse-proxy/README.md) supplies a distinct `INGEST_QUEUE` per replica. For a service process outside Docker, the PostgreSQL host port is 5437 and the RabbitMQ AMQP ports are 5672 and 5673.
 
 The local Compose configuration maps the first replica's HTTP port to `8084`. For an integrated check, use a demo meter, trigger an overconsumption reading, and verify that the chart total and alert history update.
 

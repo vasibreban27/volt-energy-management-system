@@ -70,7 +70,7 @@ Get-ChildItem -Path '*/.env.example' -File -Force | ForEach-Object {
 ```
 
 - Set the PostgreSQL credentials in each database-backed service. Match the database and application passwords wherever the template defines both.
-- Set one Base64-encoded JWT signing secret of at least 32 decoded bytes in all six HTTP and WebSocket backends. Keep `JWT_ISSUER` consistent.
+- Tokens are signed with RS256. Only auth-service holds the private key (`JWT_PRIVATE_KEY`). Leave it empty locally to use a temporary key, which ends sessions on every restart. The other five backends read the public key from `JWT_JWKS_URI` (already set in the templates) and cannot create tokens. Keep `JWT_ISSUER` consistent.
 - Set the RabbitMQ credentials in `messaging/.env` and use the same credentials in the services that connect to either broker. The broker template names its username `RABBITMQ_USER`. The clients use `RABBITMQ_USERNAME`.
 - Google sign-in and Gemini are optional. Configure them in [auth-service](auth-service/README.md) and [customer-support-service](customer-support-service/README.md), respectively.
 

@@ -38,7 +38,9 @@ export default function AuthLayout({
             <div className="story-visual">
               <img
                 className="energy-home"
-                src="/images/energy-home.png"
+                src="/images/energy-home-1024.webp"
+                srcSet="/images/energy-home-640.webp 640w, /images/energy-home-1024.webp 1024w"
+                sizes="(max-width: 700px) 90vw, 500px"
                 alt="Ilustrație a unei case inteligente cu panouri solare și stocare de energie"
                 width="1024"
                 height="1024"

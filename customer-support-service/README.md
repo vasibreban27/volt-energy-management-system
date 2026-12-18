@@ -8,7 +8,10 @@ Answers common questions with eleven local rules and sends unmatched questions t
 
 1. A user sends a question from the support page. The service validates the trimmed text and checks the local rules.
 2. A matching rule saves an answered message and returns it in the HTTP response. Other questions are saved with status `PENDING` and return HTTP `202` so the user can continue using the app while a worker handles the request.
-3. The worker stores a Gemini answer or an unavailable response. With the messaging profile enabled, the publisher sends the completed reply to RabbitMQ so the browser can update without refreshing the page.
+3. The worker claims questions fairly: at most one per user per pass, oldest first, so one busy user cannot delay everyone else. It calls Gemini outside any database transaction. Rate limits (429), server errors and network failures are retried up to three times with growing delays (30 s, 60 s). Other failures store the unavailable response at once. Claims left by a stopped worker are released after a timeout.
+4. With the messaging profile enabled, the publisher sends the completed reply to RabbitMQ so the browser can update without refreshing the page.
+
+Each user may have at most 3 unanswered AI questions and 20 AI questions per hour (`app.support.max-open-ai-questions`, `app.support.max-ai-questions-per-hour`). Beyond that the API returns HTTP 429, and the support page explains the limit. Phone numbers, emails and long digit runs are redacted before a question is sent to Gemini.
 
 The stored question and answer let the frontend rebuild support history when the user returns or reconnects.
 
@@ -44,7 +47,7 @@ Completed assistant replies are published as `SUPPORT_REPLY` events on `support.
 
 ## Configuration and verification
 
-Copy [`.env.example`](.env.example) to `.env`. Set PostgreSQL, JWT settings, data broker credentials, and allowed origins. Keep the `messaging` profile for realtime support replies. Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` to enable AI. The in-app unavailable response and local rules work without a provider key.
+Copy [`.env.example`](.env.example) to `.env`. Set PostgreSQL, `JWT_ISSUER` and `JWT_JWKS_URI`, data broker credentials, and allowed origins. Keep the `messaging` profile for realtime support replies. Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` to enable AI. The in-app unavailable response and local rules work without a provider key.
 
 The local API port is `8086` and the database host port is `5438`. For an integrated check, ask a support question as a client, then open a chat and reply from a separate administrator session.
 

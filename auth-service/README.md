@@ -5,9 +5,11 @@ Owns account credentials, issues JWTs, and manages browser sessions. It supports
 ## Account and session workflows
 
 - **Registration.** Auth creates the client profile through user-service and links the local credentials to the profile UUID. Administrators can use a separate endpoint to create a complete account with a selected role.
-- **Sign-in.** Local credentials or the Google OAuth2 flow establish a browser session. The response sets HttpOnly access and refresh cookies. The access token identifies the user and role for protected API requests.
+- **Sign-in.** Local credentials or the Google OAuth2 flow establish a browser session. The response sets HttpOnly access and refresh cookies. The access token identifies the user and role for protected API requests. An unknown username still runs a password comparison, so response time does not reveal which accounts exist. Traefik limits sign-in and registration to 20 requests per minute per client IP (burst 10).
+- **Tokens.** Access and service tokens are RS256 JWTs. Auth-service signs them with `JWT_PRIVATE_KEY` and publishes the public key at `GET /.well-known/jwks.json`. The other services verify tokens with that key and cannot create them. A service token names its target service in `aud`, so a token meant for user-service is refused by device-service.
 - **Session renewal.** The refresh endpoint rotates the refresh token and replaces both cookies. The PostgreSQL session store tracks token families so logout can revoke the current family and logout-all can revoke the account's refresh sessions.
-- **Gateway authorization.** Traefik calls the internal `/api/auth/authorize` endpoint before forwarding protected routes. The gateway applies route-level access rules, and each backend enforces its own role and ownership requirements.
+- **Gateway authorization.** Traefik calls the internal `/api/auth/authorize` endpoint before forwarding protected routes. The endpoint reloads the account and returns 401 when the token's role no longer matches the stored role, so a demoted administrator must sign in again. The gateway applies route-level access rules, and each backend enforces its own role and ownership requirements.
+- **Short transactions.** Calls to user-service and device-service run outside database transactions. Sign-in, refresh and registration hold a connection only for their own reads and writes, so a slow dependency cannot exhaust the connection pool.
 
 ## API
 
@@ -40,10 +42,12 @@ The worker persists progress between steps. If a dependency is offline, it retri
 
 ## Configuration and verification
 
-Copy [`.env.example`](.env.example) to `.env` and follow the [root startup guide](../README.md#run-locally). Configure the database, shared `JWT_SECRET` and `JWT_ISSUER`, internal user/device URLs, and `FRONTEND_BASE_URL`. Set `COOKIE_SECURE=true` when serving the application over HTTPS.
+Copy [`.env.example`](.env.example) to `.env` and follow the [root startup guide](../README.md#run-locally). Configure the database, `JWT_PRIVATE_KEY` and `JWT_ISSUER`, internal user/device URLs, and `FRONTEND_BASE_URL`. Set `COOKIE_SECURE=true` when serving the application over HTTPS.
 
 | Setting | Purpose |
 | --- | --- |
+| `JWT_PRIVATE_KEY` | Base64 PKCS#8 RSA key (2048 bits or more). Generate one with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0`. When empty, a temporary key is used and sessions end on restart. |
+| `JWT_REQUIRE_PRIVATE_KEY` | `true` in production: the service refuses to start without `JWT_PRIVATE_KEY`. |
 | `JWT_ACCESS_TOKEN_TTL`, `JWT_REFRESH_TOKEN_TTL` | Lifetime of the access and refresh tokens. The local template uses 15 minutes and 7 days. |
 | `USER_SERVICE_BASE_URL`, `DEVICE_SERVICE_BASE_URL` | Internal URLs for profile operations and device detachment. |
 | `ACCOUNT_DELETION_POLL_INTERVAL`, `ACCOUNT_DELETION_RETRY_DELAY`, `ACCOUNT_DELETION_MAX_RETRY_DELAY` | Worker schedule and retry delays for distributed deletion. |
@@ -51,4 +55,4 @@ Copy [`.env.example`](.env.example) to `.env` and follow the [root startup guide
 
 For development with Google login, add `google` to `SPRING_PROFILES_ACTIVE`, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and register `http://localhost:8083/login/oauth2/code/google` as the local redirect URI.
 
-Run `./mvnw clean test` or `.\mvnw.cmd clean test` on Windows. Tests cover token handling, gateway authorization, Google integration, administrator account creation, and deletion. The PostgreSQL integration tests use Testcontainers. The running service exposes [health](http://localhost:8083/actuator/health) and [OpenAPI](http://localhost:8083/swagger-ui/index.html). The [gateway smoke harness](../reverse-proxy/README.md#verification) exercises deletion with unavailable dependencies. See the [Azure configuration](deploy/azure/README.md) for the deployed settings.
+Run `./mvnw clean test` or `.\mvnw.cmd clean test` on Windows. Tests cover token signing and rejection (tampered, foreign key, HMAC, expired, wrong issuer or audience), stale-role tokens, constant-time sign-in, gateway authorization, Google integration, administrator account creation, and deletion. The PostgreSQL integration tests use Testcontainers. The running service exposes [health](http://localhost:8083/actuator/health) and [OpenAPI](http://localhost:8083/swagger-ui/index.html). The [gateway smoke harness](../reverse-proxy/README.md#verification) exercises deletion with unavailable dependencies. See the [Azure configuration](deploy/azure/README.md) for the deployed settings.
