@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    name: Tests (${{ matrix.service }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - auth-service
+          - user-service
+          - device-service
+          - monitoring-service
+          - load-balancing-service
+          - simulator
+          - websocket-service
+          - customer-support-service
+
+    services:
+      postgres:
+        image: ${{ (matrix.service == 'monitoring-service' || matrix.service == 'customer-support-service') && 'postgres:17' || '' }}
+        env:
+          POSTGRES_DB: volt_ci
+          POSTGRES_USER: volt_ci
+          POSTGRES_PASSWORD: volt_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U volt_ci -d volt_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: ${{ matrix.service }}/pom.xml
+      - name: Run Maven tests
+        working-directory: ${{ matrix.service }}
+        env:
+          ALERT_TEST_DB_URL: ${{ matrix.service == 'monitoring-service' && format('jdbc:postgresql://127.0.0.1:{0}/volt_ci', job.services.postgres.ports['5432']) || '' }}
+          ALERT_TEST_DB_USER: volt_ci
+          ALERT_TEST_DB_PASSWORD: volt_ci
+          SUPPORT_TEST_DB_URL: ${{ matrix.service == 'customer-support-service' && format('jdbc:postgresql://127.0.0.1:{0}/volt_ci', job.services.postgres.ports['5432']) || '' }}
+          SUPPORT_TEST_DB_USER: volt_ci
+          SUPPORT_TEST_DB_PASSWORD: volt_ci
+        run: mvn --batch-mode --no-transfer-progress test
+
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      # The end-to-end tests mock every API call and WebSocket, so they need no backend.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Playwright tests (desktop and mobile)
+        run: npm run test:e2e
+        env:
+          CI: 'true'
+          PLAYWRIGHT_PREVIEW: 'true'
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: frontend/test-results
+          retention-days: 7
+
+  docker:
+    name: Docker images and Compose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Create .env files from the templates
+        run: |
+          for template in */.env.example; do cp "$template" "$(dirname "$template")/.env"; done
+      - name: Validate the integrated Compose model
+        run: docker compose -f reverse-proxy/compose.yaml config --quiet
+      - name: Build every image
+        run: |
+          set -euo pipefail
+          for service in auth-service user-service device-service monitoring-service load-balancing-service \
+                         simulator websocket-service customer-support-service; do
+            echo "::group::$service"
+            docker build --pull -t "volt/$service:ci" "$service"
+            echo "::endgroup::"
+          done
+          docker build --pull --build-arg VITE_GOOGLE_AUTH_BASE_URL=http://localhost:8000 \
+            -t volt/frontend:ci frontend

@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: websocket-service
+  rabbitmq:
+    host: ${DATA_RABBITMQ_HOST:localhost}
+    port: ${DATA_RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:sd_app}
+    password: ${RABBITMQ_PASSWORD:}
+    listener:
+      simple:
+        default-requeue-rejected: false
+
+server:
+  port: ${SERVER_PORT:8085}
+
+app:
+  allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:8000,http://localhost:5173}
+  jwt:
+    # Public key of auth-service; Base64 X.509 JWT_PUBLIC_KEY pins one key instead (tests).
+    jwks-uri: ${JWT_JWKS_URI:}
+    public-key: ${JWT_PUBLIC_KEY:}
+    issuer: ${JWT_ISSUER:auth-service}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

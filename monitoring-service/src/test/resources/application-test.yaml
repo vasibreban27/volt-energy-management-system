@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: ""
+    username: ""
+    password: ""
+  rabbitmq:
+    password: test
+app:
+  environment: test
+  logging:
+    file-path: ./target/test-logs
+    archive-path: ./target/test-logs/archive
+  jwt:
+    public-key: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0+cyet5Uv4F94CZ9SrDzR2WA8q8yUbv+a0H7o1ym4F7k4u+GFRhi54WcdbFGw9ibIPC5jU6H+0YKYr4sYYwbsduMGAIJewN+a9TsMvHNb7mTaXnPDXxOfuBZ/VloGYJErHq4upbk1Za3wll451HtITA7T6drK5CB63QnOBLCoKIn6pWP8fr4j4kupSAWd1lxK4jKX/Bm9/kEXU2LzthPNK573gupegQjrDfb0RLsFXTXwkbktanwrZMRNvV48LTAhT5bGjd3ARi3ff0fVEl/WB8qkJUg12/nEKhxfHshSdK+M2C6cvZnu51LKrNlbn7z4Dw2rtgp4mCdD4dREF2pYwIDAQAB
+    issuer: auth-service

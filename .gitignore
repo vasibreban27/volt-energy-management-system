@@ -1,15 +1,15 @@
-/auth-service/
-/user-service/
-/device-service/
-/frontend/
-/reverse-proxy/
-/monitoring-service/
-/simulator/
-/load-balancing-service/
-/customer-support-service/
-/websocket-service/
 /*.$*.dtmp
 
 .env
 .env.*
 !.env.example
+*.log
+.idea/
+*.iml
+target/
+node_modules/
+dist/
+test-results/
+playwright-report/
+__pycache__/
+*.py[cod]

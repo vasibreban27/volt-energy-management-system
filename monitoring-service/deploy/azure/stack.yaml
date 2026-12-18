@@ -1,0 +1,59 @@
+# Docker Swarm stack, deployed by deploy/azure/deploy.sh with `docker stack deploy`
+# (DEPLOY_MODE=stack). Replicas, memory limits and restarts are set under `deploy:`.
+# {{.Task.Slot}} is the replica number 1..N that Swarm gives each copy of a service.
+services:
+  monitoring-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - monitoring-db-data:/var/lib/postgresql/data
+    networks: [monitoring-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+    deploy:
+      replicas: 1
+      resources:
+        limits: {memory: 320M}
+      restart_policy: {condition: any, delay: 5s}
+
+  # Three replicas of one service. Each replica reads its own ingest queue
+  # (ingest.monitoring.1..3), filled by load-balancing-service. HTTP requests
+  # reach the replicas through the Swarm virtual IP of the service.
+  monitoring-service:
+    image: ${IMAGE:?Set IMAGE to the GitLab image tag}
+    env_file: .env.production
+    environment:
+      INGEST_QUEUE: "ingest.monitoring.{{.Task.Slot}}"
+      MONITORING_INSTANCE: "monitoring-{{.Task.Slot}}"
+    networks: [monitoring-data, sd-proxy]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8084/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    deploy:
+      # Keep equal to MONITORING_REPLICAS of load-balancing-service (both stacks read the same variable).
+      replicas: ${MONITORING_REPLICAS:-3}
+      resources:
+        limits: {memory: 448M}
+      restart_policy: {condition: any, delay: 10s}
+      update_config: {parallelism: 1, delay: 10s, order: stop-first, failure_action: rollback, monitor: 60s}
+
+volumes:
+  monitoring-db-data:
+    external: true
+    name: sd-monitoring-db-data
+
+networks:
+  monitoring-data:
+    driver: overlay
+  sd-proxy:
+    external: true

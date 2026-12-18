@@ -1,0 +1,52 @@
+# Weekly dependency updates. Spring artifacts are grouped so each service gets one Spring PR.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /auth-service
+    schedule: {interval: weekly}
+    groups:
+      spring: {patterns: ["org.springframework*"]}
+  - package-ecosystem: maven
+    directory: /user-service
+    schedule: {interval: weekly}
+    groups:
+      spring: {patterns: ["org.springframework*"]}
+  - package-ecosystem: maven
+    directory: /device-service
+    schedule: {interval: weekly}
+    groups:
+      spring: {patterns: ["org.springframework*"]}
+  - package-ecosystem: maven
+    directory: /monitoring-service
+    schedule: {interval: weekly}
+    groups:
+      spring: {patterns: ["org.springframework*"]}
+  - package-ecosystem: maven
+    directory: /load-balancing-service
+    schedule: {interval: weekly}
+    groups:
+      spring: {patterns: ["org.springframework*"]}
+  - package-ecosystem: maven
+    directory: /simulator
+    schedule: {interval: weekly}
+    groups:
+      spring: {patterns: ["org.springframework*"]}
+  - package-ecosystem: maven
+    directory: /websocket-service
+    schedule: {interval: weekly}
+    groups:
+      spring: {patterns: ["org.springframework*"]}
+  - package-ecosystem: maven
+    directory: /customer-support-service
+    schedule: {interval: weekly}
+    groups:
+      spring: {patterns: ["org.springframework*"]}
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: {interval: weekly}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: docker
+    directories: ["/*-service", "/simulator", "/frontend"]
+    schedule: {interval: weekly}

@@ -1,0 +1,116 @@
+http:
+  routers:
+    frontend:
+      rule: "!PathPrefix(`/api/`) && !PathPrefix(`/internal/`) && !PathPrefix(`/ws/`) && !PathPrefix(`/oauth2/`) && !PathPrefix(`/login/oauth2/`)"
+      priority: 1
+      entryPoints: [web]
+      service: frontend
+    auth:
+      rule: "PathPrefix(`/api/auth/`) && !Path(`/api/auth/authorize`)"
+      entryPoints: [web]
+      service: auth
+      middlewares: [authorize]
+    # Password sign-in and registration are public and run BCrypt, so each client IP gets a budget.
+    auth-credentials:
+      rule: "Path(`/api/auth/login`) || Path(`/api/auth/register`)"
+      priority: 1000
+      entryPoints: [web]
+      service: auth
+      middlewares: [credential-rate-limit, authorize]
+    users:
+      rule: "Path(`/api/users`) || PathPrefix(`/api/users/`)"
+      entryPoints: [web]
+      service: users
+      middlewares: [authorize]
+    devices:
+      rule: "Path(`/api/devices`) || PathPrefix(`/api/devices/`)"
+      entryPoints: [web]
+      service: devices
+      middlewares: [authorize]
+    consumption:
+      rule: "Path(`/api/consumption`) || PathPrefix(`/api/consumption/`)"
+      entryPoints: [web]
+      service: monitoring
+      middlewares: [authorize]
+    support:
+      rule: "PathPrefix(`/api/support/`)"
+      entryPoints: [web]
+      service: support
+      middlewares: [authorize]
+    alerts-socket:
+      rule: "Path(`/ws/alerts`)"
+      entryPoints: [web]
+      service: websocket
+      middlewares: [authorize]
+    support-socket:
+      rule: "Path(`/ws/support`)"
+      entryPoints: [web]
+      service: websocket
+      middlewares: [authorize]
+    chat-socket:
+      rule: "Path(`/ws/chat`)"
+      entryPoints: [web]
+      service: support
+      middlewares: [authorize]
+    google:
+      rule: "PathPrefix(`/oauth2/`) || PathPrefix(`/login/oauth2/`)"
+      entryPoints: [web]
+      service: auth
+    user-docs:
+      rule: "Host(`users.localhost`) && (PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`))"
+      entryPoints: [web]
+      service: users
+    device-docs:
+      rule: "Host(`devices.localhost`) && (PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`))"
+      entryPoints: [web]
+      service: devices
+
+  middlewares:
+    credential-rate-limit:
+      rateLimit:
+        # About 20 attempts per minute per client IP, with short bursts allowed. Excess requests get 429.
+        average: 20
+        period: 1m
+        burst: 10
+    authorize:
+      forwardAuth:
+        address: '{{ env "AUTH_SERVICE_URL" }}/api/auth/authorize'
+        trustForwardHeader: false
+        authRequestHeaders: [Authorization, Cookie, X-XSRF-TOKEN, Origin]
+
+  services:
+    frontend:
+      loadBalancer:
+        servers:
+          - url: http://frontend:80
+    auth:
+      loadBalancer:
+        servers:
+          - url: '{{ env "AUTH_SERVICE_URL" }}'
+    users:
+      loadBalancer:
+        servers:
+          - url: '{{ env "USER_SERVICE_URL" }}'
+    devices:
+      loadBalancer:
+        servers:
+          - url: '{{ env "DEVICE_SERVICE_URL" }}'
+    monitoring:
+      loadBalancer:
+        servers:
+          - url: '{{ env "MONITORING_SERVICE_URL" }}'
+          - url: '{{ env "MONITORING_2_URL" }}'
+          - url: '{{ env "MONITORING_3_URL" }}'
+        # A stopped replica leaves the rotation instead of receiving a third of the requests.
+        healthCheck:
+          path: /actuator/health
+          interval: 10s
+          timeout: 3s
+    websocket:
+      loadBalancer:
+        servers:
+          - url: '{{ env "WEBSOCKET_SERVICE_URL" }}'
+    support:
+      loadBalancer:
+        servers:
+          - url: '{{ env "CUSTOMER_SUPPORT_SERVICE_URL" }}'

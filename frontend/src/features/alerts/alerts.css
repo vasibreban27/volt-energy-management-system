@@ -1,0 +1,19 @@
+.notifications { position: relative; flex-shrink: 0; }
+.notifications-trigger { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; color: #647d60; cursor: pointer; }
+.notifications-trigger:hover, .notifications-trigger[aria-expanded="true"] { background: #eef4e7; }
+.notifications-trigger:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.notifications-trigger--unread { color: #b83e35; }
+.notifications-trigger svg { font-size: 21px; }
+.notifications-badge { position: absolute; top: -3px; right: -5px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; border: 2px solid white; border-radius: 12px; background: #c83d34; color: white; font-size: 9px; font-weight: 800; line-height: 1; }
+.notifications-menu { position: absolute; z-index: 20; top: calc(100% + 13px); right: -40px; width: min(390px, calc(100vw - 32px)); max-height: min(480px, calc(100vh - 105px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dfe7d9; border-radius: 14px; background: white; box-shadow: 0 18px 48px #132a1c24; color: #183229; }
+.notifications-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 17px 19px 13px; border-bottom: 1px solid #e8eee5; font-size: 15px; }
+.notifications-heading span { color: #718477; font-size: 11px; }
+.notifications-empty { margin: 0; padding: 22px 19px; color: #718477; font-size: 12px; }
+.notifications-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.notification-item { display: flex; align-items: flex-start; gap: 10px; padding: 15px 19px; font-size: 12px; line-height: 1.55; }
+.notification-item + .notification-item { border-top: 1px solid #edf0e9; }
+.notification-item > svg { flex-shrink: 0; margin-top: 2px; color: #b1742b; font-size: 18px; }
+.notification-item strong { font-size: 12px; }
+.notification-item p { margin: 4px 0 5px; color: #53665b; }
+.notification-item a { color: #24543b; font-weight: 750; }
+@media (max-width: 680px) { .notifications-menu { right: -48px; } }

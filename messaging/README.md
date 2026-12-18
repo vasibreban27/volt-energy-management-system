@@ -1,26 +1,45 @@
-# RabbitMQ pentru sincronizare si monitorizare
+# Messaging Infrastructure
 
-`compose.yaml` defineste doi brokeri separati:
+The local stack uses two RabbitMQ brokers with independent persistent volumes. They listen on AMQP 5672 and management 15672 inside the network.
 
-| Broker | Scop | AMQP local | Management local |
+## What the brokers carry
+
+- **Synchronization** keeps the services' local views of users and devices up to date. A device assignment or threshold change can reach monitoring and simulator as an event. Snapshot requests help a consumer rebuild its local state when it starts.
+- **Runtime data** carries the simulator's readings, the router's partitioned measurements, and the alerts and support replies sent to the browser. The queues let publishers hand work off to consumers that process at their own pace.
+
+The two-broker layout keeps synchronization queues and telemetry queues in separate runtime resources. Their management consoles allow each flow to be inspected independently.
+
+| Broker | Local AMQP port | Local management port | Responsibility |
 | --- | --- | --- | --- |
-| `data-rabbitmq` | Masuratori de la contor/simulator | 5672 | 15672 |
-| `sync-rabbitmq` | Evenimente de sincronizare pentru utilizatori si dispozitive | 5673 | 15673 |
+| `data-rabbitmq` | 5672 | [15672](http://localhost:15672) | Telemetry, alerts, and support replies |
+| `sync-rabbitmq` | 5673 | [15673](http://localhost:15673) | User and device changes and snapshot requests |
 
-Ambele containere asculta intern pe AMQP `5672` si management `15672`; `sync-rabbitmq` este publicat pe gazda cu porturile diferite din tabel. Celelalte containere se conecteaza prin numele DNS `data-rabbitmq` sau `sync-rabbitmq` din reteaua Docker `sd-proxy`, nu prin IP fix.
+## Message topology
 
-Copiati `.env.example` in `.env`, setati o parola si folositi aceleasi credentiale in `user-service`, `device-service`, `monitoring-service` si [simulator](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator). Activati profilul `messaging` in cele trei microservicii care au acest profil. Compose-ul principal din `reverse-proxy` include ambii brokeri si porneste intregul sistem.
-
-| Broker si exchange | Routing key / producator | Coada / consumator |
+| Exchange | Routing key | Queue or consumer |
 | --- | --- | --- |
-| `sync-rabbitmq` / `sync.events` | `user.changed` / user-service | `sync.device-service.users` / device-service |
-| `sync-rabbitmq` / `sync.events` | `device.changed` / device-service | `sync.monitoring-service` / monitoring-service si `sync.simulator.devices` / simulator |
-| `sync-rabbitmq` / `sync.events` | `user.snapshot.request` / device-service | `sync.user.snapshot-requests` / user-service |
-| `sync-rabbitmq` / `sync.events` | `simulator.snapshot.request` / simulator | `sync.simulator.snapshot-requests` / device-service |
-| `data-rabbitmq` / `meter.readings.exchange` | `meter.readings` / simulator | `meter.readings.queue` / monitoring-service |
+| `sync.events` | `user.changed` | Device-service user projection |
+| `sync.events` | `device.changed` | Monitoring projection and simulator queues |
+| `sync.events` | `user.snapshot.request` | User-service snapshot handler |
+| `sync.events` | `simulator.snapshot.request` | Device-service snapshot handler |
+| `meter.readings.exchange` | `meter.readings` | `meter.readings.queue`, consumed by the load balancer |
+| `meter.ingest.exchange` | `monitoring.<slot>` | `ingest.monitoring.<slot>`, one queue per monitoring replica |
+| `alerts.exchange` | `overconsumption` | `alerts.websocket.queue` |
+| `support.events` | `support.reply` | `support.websocket.queue` |
 
-`sync.events` si `meter.readings.exchange` sunt exchange-uri de tip topic. Fiecare consumator are propria coada, astfel incat acelasi `device.changed` ajunge atat la monitoring-service, cat si la simulator. User-service si device-service salveaza schimbarile in outbox-uri PostgreSQL in tranzactiile de date, apoi workeri le publica pe broker si marcheaza publicarea dupa confirmare. Cererile de snapshot refac proiectiile dupa pornire. Cozile de mesaje respinse sunt `sync.device-service.users.dlq`, `sync.monitoring-service.dlq` si `meter.readings.dlq`.
+User and device publishers use PostgreSQL outboxes and broker confirmations. Rejection queues include `sync.device-service.users.dlq`, `sync.monitoring-service.dlq`, `meter.readings.dlq`, and `meter.ingest.dlq`.
 
-Volumele `messaging_data-rabbitmq-volume` si `messaging_sync-rabbitmq-volume` pastreaza datele brokerilor la repornire. Pentru contractele JSON si tratarea mesajelor esuate, consultati [README-ul monitoring-service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_monitoringservice) si [README-ul simulatorului](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator).
+## Trace a message
 
-Din `reverse-proxy`, verificati brokerii si consumatorii cu `docker compose ps` si `docker compose logs -f data-rabbitmq sync-rabbitmq monitoring-service simulator`. Interfetele de management sunt la `http://localhost:15672` si `http://localhost:15673`, cu utilizatorul si parola din `messaging/.env`.
+| Workflow | Places to inspect |
+| --- | --- |
+| Create or reassign a meter | Check the synchronization broker for `device.changed` bindings and the consumers for monitoring and simulator. |
+| Ingest a reading | Check `meter.readings.queue` on the data broker, then `ingest.monitoring.<slot>` for the partition selected by the router. |
+| Deliver an alert or assistant reply | Check `alerts.websocket.queue` or `support.websocket.queue` on the data broker and the [WebSocket service](../websocket-service/README.md). |
+| Diagnose a rejected message | Inspect the relevant dead-letter queue and correlate its records with the originating publisher and consumer logs. |
+
+## Operation
+
+Copy [`.env.example`](.env.example) to `.env`. Set `RABBITMQ_USER` and `RABBITMQ_PASSWORD` for the brokers and use the same credentials in the services' `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD` settings. In Docker, services use `data-rabbitmq:5672` and `sync-rabbitmq:5672`. The table above shows the distinct ports for connections from the host.
+
+Start the [integrated Compose stack](../reverse-proxy/README.md) and check `docker compose logs -f data-rabbitmq sync-rabbitmq` from the reverse-proxy directory. See the [Azure configuration](deploy/azure/README.md) for the private cloud broker placement.

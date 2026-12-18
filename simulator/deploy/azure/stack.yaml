@@ -1,0 +1,23 @@
+# Docker Swarm stack, deployed by deploy/azure/deploy.sh with `docker stack deploy`
+# (DEPLOY_MODE=stack). Replicas, memory limits and restarts are set under `deploy:`.
+# {{.Task.Slot}} is the replica number 1..N that Swarm gives each copy of a service.
+services:
+  # Three replicas. Each one publishes readings only for the devices whose
+  # hash falls in its partition: floorMod(hash(deviceId), 3) == slot - 1.
+  simulator:
+    image: ${IMAGE:?Set IMAGE to the GitLab image tag}
+    env_file: .env.production
+    environment:
+      SIMULATOR_INSTANCE_SLOT: "{{.Task.Slot}}"
+      SIMULATOR_INSTANCE_COUNT: "3"
+    networks: [sd-proxy]
+    deploy:
+      replicas: 3
+      resources:
+        limits: {memory: 320M}
+      restart_policy: {condition: any, delay: 10s}
+      update_config: {parallelism: 1, delay: 5s, order: stop-first}
+
+networks:
+  sd-proxy:
+    external: true
