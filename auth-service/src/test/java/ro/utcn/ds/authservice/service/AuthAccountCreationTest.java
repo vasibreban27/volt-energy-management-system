@@ -6,9 +6,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import ro.utcn.ds.authservice.client.UserServiceClient;
 import ro.utcn.ds.authservice.domain.AuthAccount;
 import ro.utcn.ds.authservice.domain.enums.Role;
@@ -37,6 +40,7 @@ class AuthAccountCreationTest {
     @Mock private AuthMapper mapper;
     @Mock private AuthHelper helper;
     @Mock private AccountLifecycle lifecycle;
+    @Spy private TransactionTemplate transactions = new TransactionTemplate(mock(PlatformTransactionManager.class));
     @InjectMocks private AuthServiceImpl service;
 
     @ParameterizedTest
@@ -58,6 +62,17 @@ class AuthAccountCreationTest {
         assertThatThrownBy(() -> service.createAccount(request, "admin-token")).isSameAs(failure);
         verify(users).deleteUser(profile.id());
         verifyNoInteractions(refreshTokens);
+    }
+
+    @Test
+    void unknownUsernameStillRunsAPasswordComparison() {
+        when(users.findByUsername("nobody")).thenReturn(null);
+        when(passwords.encode(anyString())).thenReturn("dummy-hash");
+        assertThatThrownBy(() -> service.login(new ro.utcn.ds.authservice.dto.request.LoginRequest("nobody", "Password123!")))
+                .isInstanceOf(ro.utcn.ds.authservice.exception.BusinessException.class);
+        // The comparison makes a failed login take as long as one for an existing account.
+        verify(passwords).matches("Password123!", "dummy-hash");
+        verifyNoInteractions(accounts);
     }
 
     @Test

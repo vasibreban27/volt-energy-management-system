@@ -5,7 +5,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import ro.utcn.ds.authservice.client.UserServiceClient;
 import ro.utcn.ds.authservice.domain.AuthAccount;
 import ro.utcn.ds.authservice.domain.RefreshToken;
@@ -27,10 +29,16 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+/**
+ * Local authentication. Remote calls to user-service and BCrypt hashing run outside database
+ * transactions: holding a pooled connection (and row locks) while waiting on the network could
+ * exhaust the pool and stall the gateway checks that every proxied request makes.
+ * Database work runs in short {@link TransactionTemplate} blocks instead.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class AuthServiceImpl implements AuthService {
 
     private final AuthAccountRepository accountRepository;
@@ -40,16 +48,18 @@ public class AuthServiceImpl implements AuthService {
     private final AuthMapper authMapper;
     private final AuthHelper authHelper;
     private final AccountLifecycle lifecycle;
+    private final TransactionTemplate transactions;
+
+    /** Hash checked for unknown usernames, so a failed login costs the same either way. */
+    private volatile String dummyPasswordHash;
 
     @Override
-    @Transactional
     public AuthUserResponse register(RegisterRequest request) {
         return authMapper.toAuthUserResponse(createLocalAccount(request.password(), () ->
                 userServiceClient.createUser(authMapper.toCreateUserProfileRequest(request))));
     }
 
     @Override
-    @Transactional
     public UserProfileResponse createAccount(CreateAccountRequest request, String administratorToken) {
         return createLocalAccount(request.password(), () -> userServiceClient.createUser(
                 authMapper.toCreateUserProfileRequest(request), administratorToken));
@@ -60,8 +70,10 @@ public class AuthServiceImpl implements AuthService {
         String passwordHash = passwordEncoder.encode(password);
         UserProfileResponse profile = createProfile.get();
         try {
-            lifecycle.requireCreatable(profile.id());
-            accountRepository.saveAndFlush(authMapper.toLocalAuthAccount(profile.id(), passwordHash));
+            transactions.executeWithoutResult(status -> {
+                lifecycle.requireCreatable(profile.id());
+                accountRepository.saveAndFlush(authMapper.toLocalAuthAccount(profile.id(), passwordHash));
+            });
         } catch (RuntimeException exception) {
             try {
                 userServiceClient.deleteUser(profile.id());
@@ -75,7 +87,6 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional
     public Session login(LoginRequest request) {
         if (authHelper.isPasswordTooLong(request.password())) {
             throw unauthorized(ErrorMessages.INVALID_CREDENTIALS);
@@ -83,43 +94,69 @@ public class AuthServiceImpl implements AuthService {
         UserProfileResponse profile = userServiceClient.findByUsername(request.username());
         AuthAccount account = profile == null ? null
                 : accountRepository.findByUserId(profile.id()).orElse(null);
-        if (account == null || !account.isEnabled() || account.getPasswordHash() == null
-                || !passwordEncoder.matches(request.password(), account.getPasswordHash())) {
+        boolean usable = account != null && account.isEnabled() && account.getPasswordHash() != null;
+        // Always run one BCrypt comparison so response time does not reveal whether the username exists.
+        boolean matches = passwordEncoder.matches(request.password(),
+                usable ? account.getPasswordHash() : dummyPasswordHash());
+        if (!usable || !matches) {
             throw unauthorized(ErrorMessages.INVALID_CREDENTIALS);
         }
         return issueTokens(profile);
     }
 
+    private String dummyPasswordHash() {
+        String hash = dummyPasswordHash;
+        if (hash == null) {
+            hash = passwordEncoder.encode(UUID.randomUUID().toString());
+            dummyPasswordHash = hash;
+        }
+        return hash;
+    }
+
+    /** Joins the caller's transaction (Google sign-in creates the account in the same one). */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRED)
     public Session issueTokens(UserProfileResponse profile) {
-        AuthAccount account = authHelper.lockAccount(profile.id());
-        return authHelper.createSession(account, profile, UUID.randomUUID());
+        return transactions.execute(status -> {
+            AuthAccount account = authHelper.lockAccount(profile.id());
+            return authHelper.createSession(account, profile, UUID.randomUUID());
+        });
     }
 
     @Override
-    @Transactional(noRollbackFor = BusinessException.class)
     public Session refresh(String refreshToken) {
+        // 1. Check the token in a short transaction. Reuse of a rotated token revokes its whole
+        //    family, and that revocation commits even though the request then returns 401.
+        UUID userId = transactions.execute(status -> refreshableUserId(refreshToken));
+        if (userId == null) throw unauthorized(ErrorMessages.INVALID_REFRESH_TOKEN);
+        // 2. Load the profile without holding locks or a connection.
+        UserProfileResponse profile = authHelper.getExistingProfile(userId);
+        // 3. Rotate the token. Re-check it, because a concurrent request may have rotated it meanwhile.
+        Session session = transactions.execute(status -> {
+            if (refreshableUserId(refreshToken) == null) return null;
+            RefreshToken token = authHelper.findAndLockToken(refreshToken);
+            token.setRevokedAt(Instant.now());
+            return authHelper.createSession(token.getAccount(), profile, token.getFamilyId());
+        });
+        if (session == null) throw unauthorized(ErrorMessages.INVALID_REFRESH_TOKEN);
+        return session;
+    }
+
+    /** Locks the token and returns its user when it may be rotated, otherwise {@code null}. */
+    private UUID refreshableUserId(String refreshToken) {
         RefreshToken token = authHelper.findAndLockToken(refreshToken);
         Instant now = Instant.now();
-        if (token == null) {
-            throw unauthorized(ErrorMessages.INVALID_REFRESH_TOKEN);
-        }
+        if (token == null) return null;
         if (token.getRevokedAt() != null) {
-            //the revocation must commit even though the request returns 401.
             refreshTokenRepository.revokeFamily(token.getFamilyId(), now);
-            throw unauthorized(ErrorMessages.INVALID_REFRESH_TOKEN);
+            return null;
         }
-        if (!token.getExpiresAt().isAfter(now) || !token.getAccount().isEnabled()) {
-            throw unauthorized(ErrorMessages.INVALID_REFRESH_TOKEN);
-        }
-        UserProfileResponse profile = authHelper.getExistingProfile(token.getAccount().getUserId());
-        token.setRevokedAt(now);
-        return authHelper.createSession(token.getAccount(), profile, token.getFamilyId());
+        if (!token.getExpiresAt().isAfter(now) || !token.getAccount().isEnabled()) return null;
+        return token.getAccount().getUserId();
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRED)
     public void logout(String refreshToken) {
         RefreshToken token = authHelper.findAndLockToken(refreshToken);
         if (token != null) {
@@ -128,7 +165,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRED)
     public void logoutAll(UUID userId) {
         AuthAccount account = authHelper.lockAccount(userId);
         refreshTokenRepository.revokeAllByAccountId(account.getId(), Instant.now());

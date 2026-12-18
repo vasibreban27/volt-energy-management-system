@@ -13,6 +13,13 @@ http:
       entryPoints: [websecure]
       service: auth
       middlewares: [authorize]
+    # Password sign-in and registration are public and run BCrypt, so each client IP gets a budget.
+    auth-credentials:
+      rule: "Path(`/api/auth/login`) || Path(`/api/auth/register`)"
+      priority: 1000
+      entryPoints: [websecure]
+      service: auth
+      middlewares: [credential-rate-limit, authorize]
     users:
       rule: "Path(`/api/users`) || PathPrefix(`/api/users/`)"
       entryPoints: [websecure]
@@ -53,6 +60,12 @@ http:
       entryPoints: [websecure]
       service: auth
   middlewares:
+    credential-rate-limit:
+      rateLimit:
+        # About 20 attempts per minute per client IP, with short bursts allowed. Excess requests get 429.
+        average: 20
+        period: 1m
+        burst: 10
     authorize:
       forwardAuth:
         address: '{{ env "AUTH_SERVICE_URL" }}/api/auth/authorize'

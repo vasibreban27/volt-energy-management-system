@@ -10,6 +10,13 @@ http:
       entryPoints: [web]
       service: auth
       middlewares: [authorize]
+    # Password sign-in and registration are public and run BCrypt, so each client IP gets a budget.
+    auth-credentials:
+      rule: "Path(`/api/auth/login`) || Path(`/api/auth/register`)"
+      priority: 1000
+      entryPoints: [web]
+      service: auth
+      middlewares: [credential-rate-limit, authorize]
     users:
       rule: "Path(`/api/users`) || PathPrefix(`/api/users/`)"
       entryPoints: [web]
@@ -59,6 +66,12 @@ http:
       service: devices
 
   middlewares:
+    credential-rate-limit:
+      rateLimit:
+        # About 20 attempts per minute per client IP, with short bursts allowed. Excess requests get 429.
+        average: 20
+        period: 1m
+        burst: 10
     authorize:
       forwardAuth:
         address: '{{ env "AUTH_SERVICE_URL" }}/api/auth/authorize'
@@ -88,6 +101,11 @@ http:
           - url: '{{ env "MONITORING_SERVICE_URL" }}'
           - url: '{{ env "MONITORING_2_URL" }}'
           - url: '{{ env "MONITORING_3_URL" }}'
+        # A stopped replica leaves the rotation instead of receiving a third of the requests.
+        healthCheck:
+          path: /actuator/health
+          interval: 10s
+          timeout: 3s
     websocket:
       loadBalancer:
         servers:

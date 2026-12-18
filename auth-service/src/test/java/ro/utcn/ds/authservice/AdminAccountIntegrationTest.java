@@ -158,9 +158,16 @@ class AdminAccountIntegrationTest {
         mvc.perform(get("/api/auth/authorize").cookie(session).header("X-Forwarded-Method", "GET")
                         .header("X-Forwarded-Uri", "/api/users?page=0")).andExpect(status().isNoContent());
         USERS.seedProfile(profile(ADMIN_ID, "admin", Role.CLIENT));
+        // The demoted account's token still says ADMIN, so every route rejects it until the browser
+        // refreshes and receives a CLIENT token.
         mvc.perform(get("/api/auth/authorize").cookie(session).header("X-Forwarded-Method", "GET")
+                        .header("X-Forwarded-Uri", "/api/users")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/authorize").cookie(session).header("X-Forwarded-Method", "PUT")
+                        .header("X-Forwarded-Uri", "/api/devices/" + UUID.randomUUID())).andExpect(status().isUnauthorized());
+        Cookie demoted = login("admin");
+        mvc.perform(get("/api/auth/authorize").cookie(demoted).header("X-Forwarded-Method", "GET")
                         .header("X-Forwarded-Uri", "/api/users")).andExpect(status().isForbidden());
-        mvc.perform(get("/api/auth/authorize").cookie(session).header("X-Forwarded-Method", "GET")
+        mvc.perform(get("/api/auth/authorize").cookie(demoted).header("X-Forwarded-Method", "GET")
                         .header("X-Forwarded-Uri", "/api/devices")).andExpect(status().isNoContent());
     }
 
