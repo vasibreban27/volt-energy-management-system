@@ -89,6 +89,11 @@ public class DeviceServiceImpl implements DeviceService {
     ) {
         Device device = findDeviceForUpdate(id);
         deviceAccess.requireOwner(device);
+        // Clients may rename or describe their meter, but the alert threshold is set by an administrator.
+        if (!deviceAccess.isAdmin() && (device.getMaxConsumption() == null
+                || request.maxConsumption().compareTo(device.getMaxConsumption()) != 0)) {
+            throw new BusinessException(ErrorMessages.THRESHOLD_ADMIN_ONLY, HttpStatus.FORBIDDEN);
+        }
         deviceMapper.updateEntity(request, device);
 
         Device savedDevice = deviceRepository.saveAndFlush(device);

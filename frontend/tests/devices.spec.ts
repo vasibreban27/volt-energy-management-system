@@ -253,47 +253,39 @@ test('editing saves only the API fields and displays the updated device', async 
     .fill('Contor bucătărie')
   await page.getByLabel('Adresă', { exact: true }).fill('')
   await page.getByLabel('Descriere', { exact: false }).fill('')
-  await page
-    .getByLabel('Consum maxim pe oră (kWh)', { exact: true })
-    .fill('6,125')
+  await expect(
+    page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }),
+  ).toHaveAttribute('readonly', '')
   await page.getByRole('button', { name: 'Salvează modificările' }).click()
   await expect(page).toHaveURL(`/devices/${deviceId}`)
   await expect(page.getByText('Modificările au fost salvate.')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: 'Contor bucătărie.' }),
   ).toBeVisible()
-  await expect(page.locator('.device-large-value')).toHaveText('6,125 kWh/oră')
+  await expect(page.locator('.device-large-value')).toHaveText('5,5 kWh/oră')
   expect(api.updates()).toHaveLength(1)
   expect(api.updates()[0].body).toEqual({
     name: 'Contor bucătărie',
     description: null,
     address: null,
-    maxConsumption: 6.125,
+    maxConsumption: 5.5,
   })
 })
 
-test('client validation enforces required name and the backend decimal limits', async ({
+test('client validation requires a name and keeps the administrator threshold read-only', async ({
   page,
 }) => {
   const api = await setupApi(page)
   await page.goto(`/devices/${deviceId}/edit`)
   await page.getByLabel('Nume dispozitiv', { exact: true }).fill(' ')
-  await page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }).fill('0')
   await page.getByRole('button', { name: 'Salvează modificările' }).click()
   await expect(
     page.getByLabel('Nume dispozitiv', { exact: true }),
   ).toBeFocused()
   await expect(page.getByText('Introdu numele dispozitivului.')).toBeVisible()
-  await page.getByLabel('Nume dispozitiv', { exact: true }).fill('Contor')
-  for (const value of ['1,2345', '1000000000', '-1']) {
-    await page
-      .getByLabel('Consum maxim pe oră (kWh)', { exact: true })
-      .fill(value)
-    await page.getByRole('button', { name: 'Salvează modificările' }).click()
-    await expect(
-      page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }),
-    ).toHaveAttribute('aria-invalid', 'true')
-  }
+  await expect(
+    page.getByText('Pragul este stabilit de administrator', { exact: false }),
+  ).toBeVisible()
   expect(api.updates()).toHaveLength(0)
 })
 

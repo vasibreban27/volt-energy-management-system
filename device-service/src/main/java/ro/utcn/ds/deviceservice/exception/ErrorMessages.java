@@ -5,6 +5,7 @@ public final class ErrorMessages {
     public static final String ACCESS_DENIED = "Access is denied";
 
     public static final String DEVICE_NOT_FOUND = "Device not found";
+    public static final String THRESHOLD_ADMIN_ONLY = "Only administrators can change the consumption threshold";
     public static final String USER_NOT_FOUND = "User not found";
     public static final String USER_SERVICE_UNAVAILABLE = "User service is currently unavailable";
 

@@ -55,6 +55,10 @@ class DeviceAuthorizationIntegrationTest {
     private static final String BODY = """
             {"name":"Updated meter","description":null,"address":null,"maxConsumption":12.5}
             """;
+    /** A client edit that keeps the administrator-defined threshold of the owned device. */
+    private static final String CLIENT_BODY = """
+            {"name":"Updated meter","description":null,"address":null,"maxConsumption":1.000}
+            """;
     @Autowired private MockMvc mvc;
     @Autowired private DeviceRepository repository;
     @Autowired private DeviceOwnerRepository owners;
@@ -116,10 +120,20 @@ class DeviceAuthorizationIntegrationTest {
     @Test
     void clientCanEditOwnDeviceWithoutChangingAssignment() throws Exception {
         mvc.perform(put("/api/devices/{id}", owned.getId()).header("Authorization", bearer("CLIENT"))
-                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CLIENT_BODY))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated meter"))
                 .andExpect(jsonPath("$.userId").value(CLIENT.toString()));
         assertThat(repository.findById(owned.getId()).orElseThrow().getName()).isEqualTo("Updated meter");
+    }
+
+    @Test
+    void clientCannotChangeTheThresholdOfOwnDevice() throws Exception {
+        mvc.perform(put("/api/devices/{id}", owned.getId()).header("Authorization", bearer("CLIENT"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Updated meter\",\"maxConsumption\":99}"))
+                .andExpect(status().isForbidden());
+        assertThat(repository.findById(owned.getId()).orElseThrow().getName()).isEqualTo("Meter");
     }
 
     @Test
@@ -161,9 +175,9 @@ class DeviceAuthorizationIntegrationTest {
         mvc.perform(get("/api/devices").cookie(access).header("Authorization", "Basic invalid"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(put("/api/devices/{id}", owned.getId()).cookie(access)
-                        .contentType(MediaType.APPLICATION_JSON).content(BODY)).andExpect(status().isForbidden());
+                        .contentType(MediaType.APPLICATION_JSON).content(CLIENT_BODY)).andExpect(status().isForbidden());
         mvc.perform(put("/api/devices/{id}", owned.getId()).cookie(access).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(BODY)).andExpect(status().isOk());
+                        .contentType(MediaType.APPLICATION_JSON).content(CLIENT_BODY)).andExpect(status().isOk());
     }
 
     @ParameterizedTest

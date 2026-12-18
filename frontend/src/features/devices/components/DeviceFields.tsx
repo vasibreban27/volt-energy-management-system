@@ -5,6 +5,8 @@ interface Props {
   values: DeviceFormValues
   errors: Record<string, string>
   disabled: boolean
+  /** Clients see the administrator-defined threshold but cannot change it. */
+  thresholdLocked?: boolean
   onChange: (name: keyof DeviceFormValues, value: string) => void
 }
 
@@ -12,6 +14,7 @@ export default function DeviceFields({
   values,
   errors,
   disabled,
+  thresholdLocked = false,
   onChange: change,
 }: Props) {
   return (
@@ -70,8 +73,13 @@ export default function DeviceFields({
         value={values.maxConsumption}
         onChange={(event) => change('maxConsumption', event.target.value)}
         required
+        readOnly={thresholdLocked}
         error={errors.maxConsumption}
-        hint="Pragul de energie pentru o oră. Valoare pozitivă, cu maximum 3 zecimale."
+        hint={
+          thresholdLocked
+            ? 'Pragul este stabilit de administrator și nu poate fi modificat aici.'
+            : 'Pragul de energie pentru o oră. Valoare pozitivă, cu maximum 3 zecimale.'
+        }
       />
     </fieldset>
   )

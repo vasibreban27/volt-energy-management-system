@@ -92,6 +92,16 @@ class GatewayAuthorizationTest {
         verifyNoInteractions(authService);
     }
 
+    @ParameterizedTest
+    @CsvSource({"ADMIN,CLIENT", "CLIENT,ADMIN"})
+    void rejectsTokensWhoseRoleNoLongerMatchesTheAccount(Role tokenRole, Role currentRole) {
+        when(authService.getCurrentUser(USER)).thenReturn(new AuthUserResponse(USER, "user", "Test", "User", "u@example.ro", currentRole));
+        var authentication = new UsernamePasswordAuthenticationToken(USER.toString(), null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + tokenRole.name())));
+        assertThatThrownBy(() -> gateway.authorize("PUT", "/api/devices/10000000-0000-4000-8000-000000000001", authentication))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getStatus().value()).isEqualTo(401));
+    }
+
     @Test
     void missingAuthenticationAndAmbiguousPathsFailClosed() {
         assertThatThrownBy(() -> gateway.authorize("GET", "/api/devices", null))

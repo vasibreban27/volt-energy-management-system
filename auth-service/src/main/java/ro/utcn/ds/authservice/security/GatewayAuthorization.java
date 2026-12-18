@@ -37,6 +37,12 @@ public class GatewayAuthorization {
         }
         // Resolve the current profile so deleted or demoted accounts lose gateway access.
         AuthUserResponse user = authService.getCurrentUser(UUID.fromString(authentication.getName()));
+        // Downstream services trust the role inside the token. When the role changed after the token
+        // was issued, reject it so the browser refreshes and receives a token with the current role.
+        if (!authentication.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + user.role().name()).equals(authority.getAuthority()))) {
+            throw new BusinessException(ErrorMessages.UNAUTHORIZED, HttpStatus.UNAUTHORIZED);
+        }
         if (!permits(method, path, user)) {
             throw new BusinessException(ErrorMessages.FORBIDDEN, HttpStatus.FORBIDDEN);
         }

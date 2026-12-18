@@ -29,7 +29,7 @@ public class DeviceAccess {
         }
     }
 
-    private boolean isAdmin() {
+    public boolean isAdmin() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));

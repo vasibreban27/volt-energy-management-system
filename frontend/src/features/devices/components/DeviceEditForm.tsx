@@ -99,6 +99,7 @@ export default function DeviceEditForm({ device }: { device: Device }) {
         values={values}
         errors={errors}
         disabled={busy || unavailable}
+        thresholdLocked
         onChange={change}
       />
       <div className="device-form-footer">
