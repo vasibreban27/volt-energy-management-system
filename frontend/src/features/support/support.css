@@ -1,0 +1,21 @@
+.support-page { max-width: 860px; margin: 0 auto; display: grid; gap: 1.5rem; }
+.support-header h1 { margin: .25rem 0 .5rem; }
+.support-header p { margin: 0 0 .65rem; color: var(--color-text-secondary, #53616b); }
+.support-header small { color: #387c66; }
+.support-conversation { min-height: 260px; max-height: 55vh; overflow-y: auto; display: grid; align-content: start; gap: 1.25rem; padding: 1.5rem; border: 1px solid #dce5e1; border-radius: 20px; background: #fff; }
+.support-empty { margin: auto; color: #65756e; }
+.support-exchange { display: grid; gap: .75rem; }
+.support-bubble { max-width: 85%; border-radius: 16px; padding: .8rem 1rem; }
+.support-bubble strong { font-size: .82rem; }
+.support-bubble p { margin: .35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.support-bubble--question { justify-self: end; background: #e4f3e8; }
+.support-bubble--answer { justify-self: start; background: #f2f5f3; }
+.support-form { display: grid; gap: .55rem; padding: 1.5rem; border: 1px solid #dce5e1; border-radius: 20px; background: #fff; }
+.support-form textarea { width: 100%; padding: .8rem; border: 1px solid #bac9c1; border-radius: 10px; font: inherit; resize: vertical; }
+.support-form p { margin: 0; font-size: .84rem; color: #62726a; }
+.support-form .support-error { color: #a63232; }
+.support-form button { justify-self: end; }
+@media (max-width: 600px) { .support-conversation { padding: .9rem; } .support-bubble { max-width: 95%; } }
+.chat-list { display: flex; gap: .5rem; overflow-x: auto; }
+.chat-list button { border: 1px solid #bac9c1; background: #fff; padding: .65rem .8rem; border-radius: 10px; white-space: nowrap; cursor: pointer; }
+.chat-list button.chat-selected { border-color: #387c66; background: #e4f3e8; }

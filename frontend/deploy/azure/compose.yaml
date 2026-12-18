@@ -1,0 +1,16 @@
+services:
+  frontend:
+    image: ${IMAGE:?Set IMAGE to the GitLab image tag}
+    restart: unless-stopped
+    networks: [sd-proxy]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+networks:
+  sd-proxy:
+    external: true

@@ -1,0 +1,67 @@
+
+spring:
+  rabbitmq:
+    host: ${DATA_RABBITMQ_HOST:127.0.0.1}
+    port: ${DATA_RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:sd_app}
+    password: ${RABBITMQ_PASSWORD}
+
+  application:
+    name: monitoring-service
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5437/monitoring_db}
+    username: ${DB_USERNAME:monitoring_app}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8084}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  instance:
+    id: ${MONITORING_INSTANCE:monitoring-1}
+  ingest:
+    queue: ${INGEST_QUEUE:meter.readings.queue}
+  environment: ${SPRING_PROFILES_ACTIVE:dev}
+  logging:
+    file-name: monitoring-service.log
+    file-path: ./logs
+    archive-path: ./logs/archive
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:auth-service}
+
+  brokers:
+    data:
+      host: ${DATA_RABBITMQ_HOST:localhost}
+      port: ${DATA_RABBITMQ_PORT:5672}
+
+    sync:
+      host: ${SYNC_RABBITMQ_HOST:localhost}
+      port: ${SYNC_RABBITMQ_PORT:5673}
+
+    username: ${RABBITMQ_USERNAME:sd_app}
+    password: ${RABBITMQ_PASSWORD:}

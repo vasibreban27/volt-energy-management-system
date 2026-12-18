@@ -1,0 +1,27 @@
+# User Service
+
+Owns user profiles, usernames, email addresses, and roles. It provides self-service profile updates and administrative search and editing. [Auth service](../auth-service/README.md) coordinates credential creation and account deletion.
+
+## API
+
+| Method and path | Access and behavior |
+| --- | --- |
+| `GET /api/users` | Administrators list, search, sort, and paginate profiles |
+| `GET /api/users/me`, `PUT /api/users/me` | Authenticated users read or edit their profile |
+| `GET /api/users/{id}` | Administrators, the profile owner, or a service identity |
+| `PUT /api/users/{id}` | Administrators update personal fields and roles |
+| `POST /api/users` | Administrators or an authorized service create profiles. Use auth-service for a complete sign-in account |
+| `GET /api/users/by-username`, `GET /api/users/by-email` | Internal exact lookup for auth-service |
+| `DELETE /api/users/{id}` | Idempotent cleanup for an authorized service identity |
+
+Flyway manages the schema and sample profiles. The messaging profile publishes `user.changed` through a PostgreSQL outbox to the `sync.events` exchange. Device-service maintains a local user projection and can request a snapshot during startup.
+
+## Structure
+
+`api`, `controller`, `dto`, and `mapper` implement the REST contract. `service.impl` and `validation` apply profile and search rules. `domain` and `repository` hold JPA entities, repositories, and specifications. `messaging` contains the outbox publisher and snapshot handling.
+
+## Configuration and verification
+
+Copy [`.env.example`](.env.example) to `.env`. Set PostgreSQL credentials, use the shared JWT settings, and configure `SYNC_RABBITMQ_HOST`, `SYNC_RABBITMQ_PORT`, and broker credentials. Include `messaging` in the active profile for the integrated stack. The internal Compose names are `user-db` and `sync-rabbitmq`.
+
+Run `./mvnw test` or `.\mvnw.cmd test` on Windows. API integration tests use Testcontainers PostgreSQL. Local endpoints include [health](http://localhost:8081/actuator/health) and [OpenAPI](http://localhost:8081/swagger-ui/index.html). See the [gateway setup](../reverse-proxy/README.md) and [Azure configuration](deploy/azure/README.md).

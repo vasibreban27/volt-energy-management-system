@@ -1,0 +1,49 @@
+spring:
+  datasource:
+    url: ""
+    username: ""
+    password: ""
+
+server:
+  port: 0
+
+app:
+  account-deletion:
+    worker-enabled: false
+  environment: test
+  jwt:
+    secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    issuer: auth-service
+    access-token-ttl: 30m
+    refresh-token-ttl: 7d
+  cookies:
+    secure: false
+  cors:
+    allowed-origins: http://localhost:5173
+  logging:
+    file-path: ./target/test-logs
+    archive-path: ./target/test-logs/archive
+
+clients:
+  device-service:
+    base-url: http://127.0.0.1:1
+  user-service:
+    base-url: http://127.0.0.1:1
+
+logging:
+  level:
+    root: WARN
+
+management:
+  tracing:
+    export:
+      otlp:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false

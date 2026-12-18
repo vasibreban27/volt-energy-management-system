@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: load-balancing-service
+  rabbitmq:
+    host: ${DATA_RABBITMQ_HOST:localhost}
+    port: ${DATA_RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:sd_app}
+    password: ${RABBITMQ_PASSWORD:}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+router:
+  replicas: ${MONITORING_REPLICAS:3}
+server:
+  port: ${SERVER_PORT:8087}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

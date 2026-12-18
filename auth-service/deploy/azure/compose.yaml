@@ -1,0 +1,48 @@
+name: sd-auth
+
+services:
+  auth-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in .env.production}
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.production}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.production}
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    networks:
+      - auth-data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+  auth-service:
+    image: ${AUTH_IMAGE:?Set AUTH_IMAGE to the GitLab image tag}
+    restart: unless-stopped
+    env_file: .env.production
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8083:8083"
+    networks:
+      - auth-data
+      - sd-proxy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+volumes:
+  auth-db-data:
+    name: sd-auth-db-data
+
+networks:
+  auth-data:
+  sd-proxy:
+    external: true
