@@ -77,10 +77,41 @@ public class RabbitMQConfig {
         admin.setAutoStartup(false);
         return admin;
     }
+    /** Pattern of the partition queues filled by load-balancing-service. */
+    static final java.util.regex.Pattern INGEST_QUEUE = java.util.regex.Pattern.compile("ingest\\.monitoring\\.([1-9][0-9]?)");
+
+    /**
+     * Fails fast when INGEST_QUEUE is missing or does not name a router partition. Previously a
+     * replica without INGEST_QUEUE silently consumed the central queue and competed with the router.
+     */
+    static String requireIngestQueue(String queue) {
+        if (queue == null || !INGEST_QUEUE.matcher(queue).matches()) {
+            throw new IllegalStateException("INGEST_QUEUE must be ingest.monitoring.<n> (1-based partition), got '"
+                    + queue + "'");
+        }
+        return queue;
+    }
+
     @Bean
     SmartInitializingSingleton declareBrokerTopology(@Qualifier("dataRabbitAdmin") RabbitAdmin dataAdmin,
-                                                        @Qualifier("syncRabbitAdmin") RabbitAdmin syncAdmin) {
+                                                        @Qualifier("syncRabbitAdmin") RabbitAdmin syncAdmin,
+                                                        @Value("${app.ingest.queue}") String ingestQueueName) {
+        String partitionQueue = requireIngestQueue(ingestQueueName);
         return () -> {
+            // Declare this replica's partition queue with the same arguments as the router, so the
+            // queue exists (and buffers readings) even if the replica starts before the router.
+            DirectExchange ingestExchange = new DirectExchange("meter.ingest.exchange", true, false);
+            DirectExchange ingestDlx = new DirectExchange("meter.ingest.dlx", true, false);
+            Queue ingestQueue = QueueBuilder.durable(partitionQueue)
+                    .withArgument("x-dead-letter-exchange", ingestDlx.getName())
+                    .withArgument("x-dead-letter-routing-key", "dead")
+                    .build();
+            dataAdmin.declareExchange(ingestExchange);
+            dataAdmin.declareExchange(ingestDlx);
+            dataAdmin.declareQueue(ingestQueue);
+            dataAdmin.declareBinding(BindingBuilder.bind(ingestQueue).to(ingestExchange)
+                    .with(partitionQueue.substring("ingest.".length())));
+
             TopicExchange readingExchange = new TopicExchange("meter.readings.exchange", true, false);
             DirectExchange readingsDlx = new DirectExchange("meter.readings.dlx", true, false);
             Queue readingsDlq = QueueBuilder.durable("meter.readings.dlq").build();

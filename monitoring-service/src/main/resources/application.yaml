@@ -44,7 +44,9 @@ app:
   instance:
     id: ${MONITORING_INSTANCE:monitoring-1}
   ingest:
-    queue: ${INGEST_QUEUE:meter.readings.queue}
+    # Required with the messaging profile: ingest.monitoring.<n>, where n is 1..MONITORING_REPLICAS
+    # and matches the router's partition count.
+    queue: ${INGEST_QUEUE:}
   environment: ${SPRING_PROFILES_ACTIVE:dev}
   logging:
     file-name: monitoring-service.log

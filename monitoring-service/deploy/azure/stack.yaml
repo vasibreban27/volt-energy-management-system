@@ -40,7 +40,8 @@ services:
       retries: 30
       start_period: 90s
     deploy:
-      replicas: 3
+      # Keep equal to MONITORING_REPLICAS of load-balancing-service (both stacks read the same variable).
+      replicas: ${MONITORING_REPLICAS:-3}
       resources:
         limits: {memory: 448M}
       restart_policy: {condition: any, delay: 10s}

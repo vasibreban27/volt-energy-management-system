@@ -11,8 +11,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class RoutingConfig {
     @Bean
-    Declarables topology(@Value("${router.replicas:3}") int replicas) {
-        if (replicas < 2 || replicas > 9) throw new IllegalArgumentException("Router needs 2–9 replicas");
+    Declarables topology(@Value("${router.replicas}") int replicas) {
+        if (replicas < 1 || replicas > 16) throw new IllegalArgumentException("MONITORING_REPLICAS must be between 1 and 16");
         var declarations = new java.util.ArrayList<Declarable>();
         TopicExchange central = new TopicExchange("meter.readings.exchange", true, false);
         DirectExchange centralDlx = new DirectExchange("meter.readings.dlx", true, false);

@@ -9,6 +9,7 @@ spring:
     publisher-confirm-type: correlated
     publisher-returns: true
 router:
+  # Must equal the number of monitoring replicas; each replica consumes ingest.monitoring.<n>.
   replicas: ${MONITORING_REPLICAS:3}
 server:
   port: ${SERVER_PORT:8087}

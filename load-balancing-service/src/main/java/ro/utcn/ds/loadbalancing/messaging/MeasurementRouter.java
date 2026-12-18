@@ -20,15 +20,15 @@ public class MeasurementRouter {
     private static final Logger log = LoggerFactory.getLogger(MeasurementRouter.class);
     private final RabbitTemplate rabbit;
     private final JsonMapper mapper;
-    private final int replicas;
+    private final ReplicaSelector selector;
 
-    public MeasurementRouter(RabbitTemplate rabbit, JsonMapper mapper, @Value("${router.replicas:3}") int replicas) {
+    public MeasurementRouter(RabbitTemplate rabbit, JsonMapper mapper, @Value("${router.replicas}") int replicas) {
         this.rabbit = rabbit;
         this.mapper = mapper;
-        this.replicas = replicas;
+        this.selector = new ReplicaSelector(replicas);
     }
 
-    public int replica(UUID deviceId) { return Math.floorMod(deviceId.hashCode(), replicas) + 1; }
+    public int replica(UUID deviceId) { return selector.select(deviceId); }
 
     @RabbitListener(queues = "meter.readings.queue")
     public void route(Message message, Channel channel) throws Exception {

@@ -21,7 +21,7 @@ public class EnergyMeasurementConsumer {
     private final ConsumptionService service;
     private final JsonMapper mapper;
 
-    @RabbitListener(queues = "${app.ingest.queue:meter.readings.queue}", containerFactory = "dataRabbitListenerContainerFactory")
+    @RabbitListener(queues = "${app.ingest.queue}", containerFactory = "dataRabbitListenerContainerFactory")
     public void onMessage(String json) {
         JsonNode node = mapper.readTree(json);
         JsonNode timestamp = node.get("timestamp");

@@ -8,7 +8,8 @@ services:
     image: ${IMAGE:?Set IMAGE to the GitLab image tag}
     env_file: .env.production
     environment:
-      MONITORING_REPLICAS: "3"
+      # Same variable as deploy.replicas of the monitoring stack.
+      MONITORING_REPLICAS: "${MONITORING_REPLICAS:-3}"
     networks: [sd-proxy]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8087/actuator/health"]
