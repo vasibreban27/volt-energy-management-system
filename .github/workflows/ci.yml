@@ -61,7 +61,7 @@ jobs:
           SUPPORT_TEST_DB_URL: ${{ matrix.service == 'customer-support-service' && format('jdbc:postgresql://127.0.0.1:{0}/volt_ci', job.services.postgres.ports['5432']) || '' }}
           SUPPORT_TEST_DB_USER: volt_ci
           SUPPORT_TEST_DB_PASSWORD: volt_ci
-        run: ./mvnw --batch-mode --no-transfer-progress test
+        run: mvn --batch-mode --no-transfer-progress test
 
   frontend:
     name: Frontend lint and build
