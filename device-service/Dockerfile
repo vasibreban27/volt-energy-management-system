@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 
 WORKDIR /build
 COPY .mvn/ .mvn/
@@ -7,7 +7,7 @@ RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 COPY src/ src/
 RUN --mount=type=cache,id=sd-maven,target=/root/.m2,sharing=locked ./mvnw -B -ntp -Dmaven.test.skip=true package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
