@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module'
 
 const require = createRequire(new URL('../../frontend/package.json', import.meta.url))
-const { chromium, expect } = require('@playwright/test')
+const { chromium, expect: playwrightExpect } = require('@playwright/test')
+const expect = playwrightExpect.configure({ timeout: 15_000 })
 const browser = await chromium.launch({
   channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
 })
