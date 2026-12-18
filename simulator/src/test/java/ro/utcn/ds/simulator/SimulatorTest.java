@@ -115,9 +115,30 @@ class SimulatorTest {
         generator.publishForActiveDevices(EVENING);
         generator.publishForActiveDevices(EVENING.plus(Duration.ofMinutes(10)));
 
+        // The failed 18:00 reading is retried unchanged, and the 18:10 reading is not skipped.
         var captured = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(publisher, times(2)).publishReading(captured.capture());
+        verify(publisher, times(3)).publishReading(captured.capture());
         assertEquals(captured.getAllValues().get(0), captured.getAllValues().get(1));
+        assertEquals(EVENING.plus(Duration.ofMinutes(10)).toEpochMilli(),
+                new JsonMapper().readTree(captured.getAllValues().get(2)).get("timestamp").asLong());
+    }
+
+    @Test
+    void aDelayedRunCatchesUpEveryMissedSlotInOrder() {
+        DeviceRegistry registry = new DeviceRegistry();
+        registry.apply(UUID.randomUUID(), 1, true, "Smart meter");
+        MessagePublisher publisher = mock(MessagePublisher.class);
+        MeasurementGenerator generator = new MeasurementGenerator(
+                registry, publisher, new JsonMapper(), energy, new SimulatorPartition(0, 1));
+
+        generator.publishForActiveDevices(EVENING);
+        generator.publishForActiveDevices(EVENING.plus(Duration.ofMinutes(41)));
+
+        var captured = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(publisher, times(5)).publishReading(captured.capture());
+        assertEquals(List.of(0L, 10L, 20L, 30L, 40L), captured.getAllValues().stream()
+                .map(json -> (new JsonMapper().readTree(json).get("timestamp").asLong() - EVENING.toEpochMilli()) / 60_000)
+                .toList());
     }
 
     @Test

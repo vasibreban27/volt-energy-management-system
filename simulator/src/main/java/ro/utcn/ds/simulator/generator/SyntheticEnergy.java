@@ -30,6 +30,10 @@ public class SyntheticEnergy {
         this.zone = ZoneId.of(zoneName);
     }
 
+    public Duration slotLength() {
+        return Duration.ofMillis(intervalMillis);
+    }
+
     public Instant slotStart(Instant now) {
         return Instant.ofEpochMilli(Math.floorDiv(now.toEpochMilli(), intervalMillis) * intervalMillis);
     }
