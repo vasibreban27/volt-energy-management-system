@@ -1,0 +1,45 @@
+services:
+  user-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    networks: [user-data]
+    mem_limit: 320m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+  user-service:
+    image: ${IMAGE:?Set IMAGE to the GitLab image tag}
+    restart: unless-stopped
+    env_file: .env.production
+    depends_on:
+      user-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks: [user-data, sd-proxy]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+volumes:
+  user-db-data:
+    name: sd-user-db-data
+
+networks:
+  user-data:
+  sd-proxy:
+    external: true
