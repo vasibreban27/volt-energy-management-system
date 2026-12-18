@@ -6,3 +6,6 @@ spring:
     password: ${RABBITMQ_PASSWORD}
     publisher-confirm-type: correlated
     publisher-returns: true
+    template:
+      # Unroutable sync messages are returned instead of silently dropped.
+      mandatory: true

@@ -39,6 +39,11 @@ public class AlertOutboxPublisher {
         this.mapper = mapper;
     }
 
+    /**
+     * Publishes pending alerts and stops at the first failure. Alerts confirmed before the failure stay
+     * marked when the transaction commits, so they are not delivered twice. Several monitoring replicas
+     * run this concurrently; SKIP LOCKED gives each row to one of them.
+     */
     @Scheduled(fixedDelayString = "${app.alerts.publish-interval:1s}")
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void publishPending() {
@@ -71,8 +76,12 @@ public class AlertOutboxPublisher {
                 if (!result.isAck() || confirmation.getReturned() != null) {
                     throw new IllegalStateException("Alert was not routed to the WebSocket queue");
                 }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
             } catch (Exception exception) {
-                throw new IllegalStateException("Could not publish alert " + alert.id(), exception);
+                log.warn("Could not publish alert id={}; retrying on the next run: {}", alert.id(), exception.getMessage());
+                return;
             }
             jdbc.update("UPDATE overconsumption_alerts SET published_at = CURRENT_TIMESTAMP WHERE id = ?",
                     alert.id());

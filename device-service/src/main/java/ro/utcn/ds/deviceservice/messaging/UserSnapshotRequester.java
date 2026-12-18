@@ -23,7 +23,6 @@ public class UserSnapshotRequester {
     public void requestOnce() {
         if (requested) return;
         try {
-            rabbit.setMandatory(true);
             CorrelationData confirmation = new CorrelationData(UUID.randomUUID().toString());
             rabbit.convertAndSend("sync.events", "user.snapshot.request", "{}", confirmation);
             CorrelationData.Confirm result = confirmation.getFuture().get(5, TimeUnit.SECONDS);

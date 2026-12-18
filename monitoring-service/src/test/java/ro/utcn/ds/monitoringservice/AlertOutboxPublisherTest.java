@@ -60,8 +60,8 @@ class AlertOutboxPublisherTest {
             return null;
         }).when(rabbit).convertAndSend(anyString(), anyString(), anyString(), any(CorrelationData.class));
 
-        assertThrows(IllegalStateException.class,
-                () -> new AlertOutboxPublisher(jdbc, rabbit, mapper).publishPending());
+        // The failure stops the batch without throwing, so alerts confirmed earlier stay committed.
+        assertDoesNotThrow(() -> new AlertOutboxPublisher(jdbc, rabbit, mapper).publishPending());
         verify(jdbc, never()).update(contains("SET published_at"), any(Object[].class));
     }
 
