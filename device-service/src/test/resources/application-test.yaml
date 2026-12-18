@@ -1,0 +1,57 @@
+server:
+  port: 0
+
+spring:
+  datasource:
+    # Conexiunea reala este furnizata de @ServiceConnection.
+    # Inlocuim placeholder-ele DB_* din application.yaml.
+    url: ""
+    username: ""
+    password: ""
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+app:
+  jwt:
+    secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    issuer: auth-service
+  cookies:
+    secure: false
+  cors:
+    allowed-origins: http://localhost:5173
+  environment: test
+  logging:
+    file-name: device-service-test.log
+    file-path: ./target/test-logs
+    archive-path: ./target/test-logs/archive
+
+logging:
+  level:
+    root: WARN
+    ro.utcn.ds.deviceservice: WARN
+
+management:
+  tracing:
+    export:
+      otlp:
+        enabled: false
+
+  logging:
+    export:
+      otlp:
+        enabled: false
+
+  otlp:
+    metrics:
+      export:
+        enabled: false
+clients:
+  user-service:
+    base-url: http://127.0.0.1:1

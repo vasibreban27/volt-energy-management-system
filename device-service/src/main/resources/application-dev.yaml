@@ -1,0 +1,17 @@
+spring:
+  jpa:
+    show-sql: ${SHOW_SQL:false}
+    properties:
+      hibernate:
+        format_sql: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+logging:
+  level:
+    root: INFO
+    ro.utcn.ds.deviceservice: ${APP_LOG_LEVEL:DEBUG}

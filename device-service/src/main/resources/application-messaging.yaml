@@ -1,0 +1,8 @@
+spring:
+  rabbitmq:
+    host: ${SYNC_RABBITMQ_HOST:localhost}
+    port: ${SYNC_RABBITMQ_PORT:5673}
+    username: ${RABBITMQ_USERNAME:sd_app}
+    password: ${RABBITMQ_PASSWORD}
+    publisher-confirm-type: correlated
+    publisher-returns: true
