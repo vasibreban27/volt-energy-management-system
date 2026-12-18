@@ -8,6 +8,11 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  task:
+    scheduling:
+      pool:
+        # The AI worker can wait on the provider; the reply publisher must keep running meanwhile.
+        size: 2
   rabbitmq:
     host: ${DATA_RABBITMQ_HOST:localhost}
     port: ${DATA_RABBITMQ_PORT:5672}
@@ -28,6 +33,10 @@ app:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
     base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+  support:
+    # Per-user limits for questions that need the (paid) AI provider. Rule answers are not limited.
+    max-open-questions: ${SUPPORT_MAX_OPEN_QUESTIONS:3}
+    max-ai-questions-per-hour: ${SUPPORT_MAX_AI_QUESTIONS_PER_HOUR:20}
 management:
   endpoints:
     web:

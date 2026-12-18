@@ -31,6 +31,21 @@ public class SupportRepository {
                 """, (rs, row) -> map(rs), id);
     }
 
+    /** Questions of this user that still wait for an AI answer. */
+    public int countOpen(UUID userId) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM support_messages WHERE user_id = ? AND status IN ('PENDING', 'PROCESSING')
+                """, Integer.class, userId);
+    }
+
+    /** Questions of this user sent to the AI provider (not answered by a local rule) since {@code since}. */
+    public int countAiQuestionsSince(UUID userId, java.time.Instant since) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM support_messages
+                WHERE user_id = ? AND (source IS NULL OR source <> 'RULE') AND created_at >= ?
+                """, Integer.class, userId, Timestamp.from(since));
+    }
+
     public List<SupportMessage> recent(UUID userId) {
         var result = jdbc.query("""
                 SELECT id, user_id, question, answer, source, status, created_at, answered_at
@@ -43,7 +58,9 @@ public class SupportRepository {
         Timestamp answered = rs.getTimestamp("answered_at");
         return new SupportMessage(rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class),
                 rs.getString("question"), rs.getString("answer"), rs.getString("source"),
-                rs.getString("status"), rs.getTimestamp("created_at").toInstant(),
+                // A claimed question is still "pending" from the client's point of view.
+                "PROCESSING".equals(rs.getString("status")) ? "PENDING" : rs.getString("status"),
+                rs.getTimestamp("created_at").toInstant(),
                 answered == null ? null : answered.toInstant());
     }
 }

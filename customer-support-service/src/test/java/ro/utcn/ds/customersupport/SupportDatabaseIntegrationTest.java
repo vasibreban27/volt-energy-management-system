@@ -79,6 +79,52 @@ class SupportDatabaseIntegrationTest {
     }
 
     @Test
+    void workerServesTheOldestQuestionOfEachUserFirst() throws Exception {
+        UUID busy = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        for (int i = 0; i < 6; i++) repository.create(busy, "Întrebarea " + i, null);
+        repository.create(other, "Întrebarea altui client", null);
+        GeminiClient gemini = mock(GeminiClient.class);
+        when(gemini.answer(anyString())).thenReturn("Răspuns");
+        new SupportWorker(jdbc, gemini).processPending();
+        // One question per user per batch: the second user does not wait behind all six.
+        verify(gemini).answer("Întrebarea altui client");
+        verify(gemini).answer("Întrebarea 0");
+        verify(gemini, times(2)).answer(anyString());
+    }
+
+    @Test
+    void temporaryProviderFailureIsRetriedLaterInsteadOfStoredAsUnavailable() throws Exception {
+        UUID owner = UUID.randomUUID();
+        repository.create(owner, "Întrebare fără regulă", null);
+        GeminiClient gemini = mock(GeminiClient.class);
+        when(gemini.answer(anyString())).thenThrow(new GeminiClient.TemporaryFailure("HTTP 503", null));
+        var worker = new SupportWorker(jdbc, gemini);
+        worker.processPending();
+        assertEquals("PENDING", repository.recent(owner).getFirst().status());
+        // Make the retry due immediately, then exhaust the attempts.
+        for (int attempt = 2; attempt <= 3; attempt++) {
+            jdbc.update("UPDATE support_messages SET next_attempt_at = CURRENT_TIMESTAMP - interval '1 second'");
+            worker.processPending();
+        }
+        var result = repository.recent(owner).getFirst();
+        assertEquals("ANSWERED", result.status());
+        assertEquals("UNAVAILABLE", result.source());
+        verify(gemini, times(3)).answer(anyString());
+    }
+
+    @Test
+    void openAndHourlyCountsOnlyIncludeAiQuestions() {
+        UUID owner = UUID.randomUUID();
+        repository.create(owner, "Unde văd istoricul?", "Din pagina Consum.");
+        repository.create(owner, "Întrebare 1", null);
+        repository.create(owner, "Întrebare 2", null);
+        assertEquals(2, repository.countOpen(owner));
+        assertEquals(2, repository.countAiQuestionsSince(owner, java.time.Instant.now().minusSeconds(3600)));
+        assertEquals(0, repository.countOpen(UUID.randomUUID()));
+    }
+
+    @Test
     void unavailableProviderStillFinishesAndCanBeDelivered() {
         UUID owner = UUID.randomUUID();
         repository.create(owner, "Întrebare fără regulă", null);

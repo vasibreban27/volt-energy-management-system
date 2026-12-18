@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { authenticatedRequest } from '../../api/authenticatedRequest'
-import { get, post } from '../../api/httpClient'
+import { ApiError, get, post } from '../../api/httpClient'
 import { useAuth } from '../auth/authContext'
 import './support.css'
 
@@ -123,8 +123,12 @@ export default function SupportPage() {
       const message = await authenticatedRequest(() => post<SupportMessage>('/api/support/messages', { question: text }))
       setMessages((current) => mergeMessages(current, [message]))
       setQuestion('')
-    } catch {
-      setError('Mesajul nu a putut fi trimis. Încearcă din nou.')
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError && cause.status === 429
+          ? 'Ai trimis multe întrebări pentru asistent. Așteaptă răspunsurile anterioare sau încearcă din nou mai târziu.'
+          : 'Mesajul nu a putut fi trimis. Încearcă din nou.',
+      )
     } finally {
       setBusy(false)
     }
