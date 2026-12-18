@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net" version="28.2.8">
-  <diagram name="Deployment tema 3" id="deployment-theme-3">
+  <diagram name="Local deployment" id="deployment-theme-3">
     <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="2700" pageHeight="1790">
       <root>
         <mxCell id="0" />
@@ -261,10 +261,10 @@
         <mxCell id="frontend" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;frontend&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;Nginx / HTTP :80&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="1140" y="175" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="google" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;Google OAuth2&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;furnizor extern&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="google" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;Google OAuth2&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;External identity provider&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="1660" y="175" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="gemini" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;Gemini&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;raspunsuri AI / extern&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="gemini" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;Gemini&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;External AI provider&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="2180" y="175" width="360" height="100" as="geometry" />
         </mxCell>
         <mxCell id="auth" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;auth-service&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;HTTP :8083&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#ecfdf5;strokeColor=#059669;strokeWidth=2;" vertex="1" parent="1">
@@ -282,34 +282,34 @@
         <mxCell id="websocket" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;websocket-service&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;HTTP :8085 + /ws/*&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#ecfdf5;strokeColor=#059669;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="2180" y="475" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="authdb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;auth-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / volume persistent&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="authdb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;auth-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / persistent volume&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="100" y="725" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="userdb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;user-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / volume persistent&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="userdb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;user-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / persistent volume&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="620" y="725" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="devicedb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;device-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / volume persistent&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="devicedb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;device-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / persistent volume&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="1140" y="725" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="supportdb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;support-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / volume persistent&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="supportdb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;support-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / persistent volume&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="1660" y="725" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="sync" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;sync-rabbitmq&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;evenimente user/device&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#f0fdfa;strokeColor=#0f766e;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="sync" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;sync-rabbitmq&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;User and device events&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#f0fdfa;strokeColor=#0f766e;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="100" y="1020" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="data" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;data-rabbitmq&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;citiri, alerte, suport&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="data" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;data-rabbitmq&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;Readings, alerts, support replies&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="620" y="1020" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="balancer" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;load-balancing-service&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;deviceId → coada 1 / 2 / 3&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="balancer" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;load-balancing-service&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;deviceId → queues 1 / 2 / 3&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="1140" y="1020" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="sim1" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;simulator&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;partitie dispozitive / headless&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="sim1" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;simulator&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;Device partition / headless&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="100" y="1270" width="330" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="sim2" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;simulator-2&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;partitie dispozitive / headless&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="sim2" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;simulator-2&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;Device partition / headless&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="490" y="1270" width="330" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="sim3" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;simulator-3&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;partitie dispozitive / headless&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="sim3" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;simulator-3&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;Device partition / headless&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="880" y="1270" width="330" height="100" as="geometry" />
         </mxCell>
         <mxCell id="mon1" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;monitoring-service&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;HTTP :8084 / ingest.monitoring.1&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#f5f3ff;strokeColor=#7c3aed;strokeWidth=2;" vertex="1" parent="1">
@@ -321,40 +321,40 @@
         <mxCell id="mon3" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;monitoring-3&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;HTTP :8084 / ingest.monitoring.3&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#f5f3ff;strokeColor=#7c3aed;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="2190" y="1270" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="monitoringdb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;monitoring-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / baza comuna&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="monitoringdb" value="&lt;div style='font-size:21px'&gt;&lt;b&gt;monitoring-db&lt;/b&gt;&lt;/div&gt;&lt;div style='font-size:15px;color:#475569'&gt;PostgreSQL 17 / shared database&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;spacing=7;fontFamily=Arial;fontSize=18;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="1770" y="1530" width="360" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="title" value="Energy Management System" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=38;fontColor=#0f172a;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="title" value="Volt Energy Management System" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=38;fontColor=#0f172a;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="76" y="35" width="2564" height="53" as="geometry" />
         </mxCell>
-        <mxCell id="sub" value="Deployment tema 3 · Docker Compose energy-management-app · 21 containere" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontColor=#475569;fontStyle=0;" vertex="1" parent="1">
+        <mxCell id="sub" value="Local deployment · Docker Compose energy-management-app · 21 containers" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontColor=#475569;fontStyle=0;" vertex="1" parent="1">
           <mxGeometry x="78" y="89" width="2562" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="access-title" value="ACCES SI SERVICII EXTERNE" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#0369a1;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="access-title" value="ACCESS AND EXTERNAL SERVICES" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#0369a1;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="80" y="140" width="2560" height="33" as="geometry" />
         </mxCell>
-        <mxCell id="service-title" value="SERVICII HTTP SI WEBSOCKET · reteaua sd-proxy" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#047857;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="service-title" value="HTTP AND WEBSOCKET SERVICES · sd-proxy network" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#047857;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="80" y="430" width="2560" height="33" as="geometry" />
         </mxCell>
-        <mxCell id="db-title" value="PERSISTENTA" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#1d4ed8;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="db-title" value="PERSISTENCE" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#1d4ed8;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="80" y="680" width="2560" height="33" as="geometry" />
         </mxCell>
-        <mxCell id="pipeline-title" value="MESAGERIE SI LOAD BALANCING" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#c2410c;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="pipeline-title" value="MESSAGING AND LOAD BALANCING" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#c2410c;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="80" y="970" width="2560" height="33" as="geometry" />
         </mxCell>
-        <mxCell id="pipeline-detail" value="simulatoare ×3 → data-rabbitmq → load-balancing-service → trei cozi ingest → monitoring ×3" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#92400e;fontStyle=0;" vertex="1" parent="1">
+        <mxCell id="pipeline-detail" value="Simulators ×3 → data-rabbitmq → load-balancing-service → three ingest queues → monitoring ×3" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#92400e;fontStyle=0;" vertex="1" parent="1">
           <mxGeometry x="80" y="1655" width="2560" height="33" as="geometry" />
         </mxCell>
-        <mxCell id="sync-detail" value="sync-rabbitmq: user-service → device-service; evenimentele de dispozitiv ajung la simulatoare si monitoring" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#92400e;fontStyle=0;" vertex="1" parent="1">
+        <mxCell id="sync-detail" value="sync-rabbitmq carries user events to device-service and device events to the simulators and monitoring" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#92400e;fontStyle=0;" vertex="1" parent="1">
           <mxGeometry x="80" y="1680" width="2560" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="monitor-title" value="TREI REPLICI MONITORING · o singura baza de date" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#6d28d9;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="monitor-title" value="THREE MONITORING REPLICAS · one shared database" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#6d28d9;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="1350" y="1230" width="1290" height="33" as="geometry" />
         </mxCell>
-        <mxCell id="alerts-route" value="alerte monitoring ×3" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#c2410c;fontStyle=0;" vertex="1" parent="1">
+        <mxCell id="alerts-route" value="Alerts from monitoring ×3" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#c2410c;fontStyle=0;" vertex="1" parent="1">
           <mxGeometry x="1820" y="966" width="820" height="31" as="geometry" />
         </mxCell>
-        <mxCell id="footer" value="Alerte: monitoring → data-rabbitmq → websocket-service → browser    ·    Suport AI: customer-support-service → data-rabbitmq → websocket-service" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#475569;fontStyle=0;" vertex="1" parent="1">
+        <mxCell id="footer" value="Alerts · monitoring → data-rabbitmq → websocket-service → browser    |    AI support · customer-support-service → data-rabbitmq → websocket-service" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#475569;fontStyle=0;" vertex="1" parent="1">
           <mxGeometry x="80" y="1720" width="2560" height="32" as="geometry" />
         </mxCell>
       </root>

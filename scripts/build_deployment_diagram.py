@@ -1,4 +1,4 @@
-"""Build the editable theme 3 deployment diagram and its PNG preview."""
+"""Build the editable Volt deployment diagram and its PNG preview."""
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from PIL import Image, ImageDraw, ImageFont
@@ -37,8 +37,8 @@ def note(id, text, x, y, size=20, color="#475569", bold=False):
 card("browser", "Browser", "React SPA + WebSocket", 100, 175, kind="access")
 card("gateway", "reverse-proxy", "Traefik 3.6 / :8000", 620, 175, kind="access")
 card("frontend", "frontend", "Nginx / HTTP :80", 1140, 175, kind="access")
-card("google", "Google OAuth2", "furnizor extern", 1660, 175, kind="access")
-card("gemini", "Gemini", "raspunsuri AI / extern", 2180, 175, kind="access")
+card("google", "Google OAuth2", "External identity provider", 1660, 175, kind="access")
+card("gemini", "Gemini", "External AI provider", 2180, 175, kind="access")
 
 for id, title, detail, x in [
     ("auth", "auth-service", "HTTP :8083", 100),
@@ -51,19 +51,19 @@ for id, title, detail, x in [
 for id, title, x in [
     ("authdb", "auth-db", 100), ("userdb", "user-db", 620),
     ("devicedb", "device-db", 1140), ("supportdb", "support-db", 1660),
-]: card(id, title, "PostgreSQL 17 / volume persistent", x, 725, kind="database")
+]: card(id, title, "PostgreSQL 17 / persistent volume", x, 725, kind="database")
 
-card("sync", "sync-rabbitmq", "evenimente user/device", 100, 1020, kind="syncbroker")
-card("data", "data-rabbitmq", "citiri, alerte, suport", 620, 1020, kind="broker")
-card("balancer", "load-balancing-service", "deviceId → coada 1 / 2 / 3", 1140, 1020, kind="broker")
+card("sync", "sync-rabbitmq", "User and device events", 100, 1020, kind="syncbroker")
+card("data", "data-rabbitmq", "Readings, alerts, support replies", 620, 1020, kind="broker")
+card("balancer", "load-balancing-service", "deviceId → queues 1 / 2 / 3", 1140, 1020, kind="broker")
 for id, title, x in [("sim1", "simulator", 100), ("sim2", "simulator-2", 490), ("sim3", "simulator-3", 880)]:
-    card(id, title, "partitie dispozitive / headless", x, 1270, w=330, kind="simulator")
+    card(id, title, "Device partition / headless", x, 1270, w=330, kind="simulator")
 for id, title, x, queue in [
     ("mon1", "monitoring-service", 1350, "ingest.monitoring.1"),
     ("mon2", "monitoring-2", 1770, "ingest.monitoring.2"),
     ("mon3", "monitoring-3", 2190, "ingest.monitoring.3"),
 ]: card(id, title, "HTTP :8084 / " + queue, x, 1270, kind="monitor")
-card("monitoringdb", "monitoring-db", "PostgreSQL 17 / baza comuna", 1770, 1530, kind="database")
+card("monitoringdb", "monitoring-db", "PostgreSQL 17 / shared database", 1770, 1530, kind="database")
 
 # Access and HTTP routes. The long horizontal line is a routing bus, not a container.
 edge("browser-gateway", "browser", "gateway", [(460,225),(620,225)], "#0284c7")
@@ -97,22 +97,22 @@ for id,x in [("mon1",1530),("mon2",1950),("mon3",2370)]:
     edge(id+"-db",id,"monitoringdb",[(x,1370),(x,1450),(1950,1450),(1950,1530)],"#2563eb")
 edge("monitor-alerts","mon3","data",[(2550,1320),(2620,1320),(2620,960),(800,960),(800,1020)],"#ea580c")
 
-note("title", "Energy Management System", 76, 35, 38, "#0f172a", True)
-note("sub", "Deployment tema 3 · Docker Compose energy-management-app · 21 containere", 78, 89, 21)
-note("access-title", "ACCES SI SERVICII EXTERNE", 80, 140, 18, "#0369a1", True)
-note("service-title", "SERVICII HTTP SI WEBSOCKET · reteaua sd-proxy", 80, 430, 18, "#047857", True)
-note("db-title", "PERSISTENTA", 80, 680, 18, "#1d4ed8", True)
-note("pipeline-title", "MESAGERIE SI LOAD BALANCING", 80, 970, 18, "#c2410c", True)
-note("pipeline-detail", "simulatoare ×3 → data-rabbitmq → load-balancing-service → trei cozi ingest → monitoring ×3", 80, 1655, 18, "#92400e")
-note("sync-detail", "sync-rabbitmq: user-service → device-service; evenimentele de dispozitiv ajung la simulatoare si monitoring", 80, 1680, 17, "#92400e")
-note("monitor-title", "TREI REPLICI MONITORING · o singura baza de date", 1350, 1230, 18, "#6d28d9", True)
-note("alerts-route", "alerte monitoring ×3", 1820, 966, 16, "#c2410c")
-note("footer", "Alerte: monitoring → data-rabbitmq → websocket-service → browser    ·    Suport AI: customer-support-service → data-rabbitmq → websocket-service", 80, 1720, 17)
+note("title", "Volt Energy Management System", 76, 35, 38, "#0f172a", True)
+note("sub", "Local deployment · Docker Compose energy-management-app · 21 containers", 78, 89, 21)
+note("access-title", "ACCESS AND EXTERNAL SERVICES", 80, 140, 18, "#0369a1", True)
+note("service-title", "HTTP AND WEBSOCKET SERVICES · sd-proxy network", 80, 430, 18, "#047857", True)
+note("db-title", "PERSISTENCE", 80, 680, 18, "#1d4ed8", True)
+note("pipeline-title", "MESSAGING AND LOAD BALANCING", 80, 970, 18, "#c2410c", True)
+note("pipeline-detail", "Simulators ×3 → data-rabbitmq → load-balancing-service → three ingest queues → monitoring ×3", 80, 1655, 18, "#92400e")
+note("sync-detail", "sync-rabbitmq carries user events to device-service and device events to the simulators and monitoring", 80, 1680, 17, "#92400e")
+note("monitor-title", "THREE MONITORING REPLICAS · one shared database", 1350, 1230, 18, "#6d28d9", True)
+note("alerts-route", "Alerts from monitoring ×3", 1820, 966, 16, "#c2410c")
+note("footer", "Alerts · monitoring → data-rabbitmq → websocket-service → browser    |    AI support · customer-support-service → data-rabbitmq → websocket-service", 80, 1720, 17)
 
 assert len(cards) - 3 == 21  # Browser, Google and Gemini are external to Docker.
 
 mx = ET.Element("mxfile", host="app.diagrams.net", version="28.2.8")
-diagram=ET.SubElement(mx,"diagram",name="Deployment tema 3",id="deployment-theme-3")
+diagram=ET.SubElement(mx,"diagram",name="Local deployment",id="deployment-theme-3")
 model=ET.SubElement(diagram,"mxGraphModel",dx="1400",dy="900",grid="1",gridSize="10",page="1",pageScale="1",pageWidth=str(W),pageHeight=str(H))
 root=ET.SubElement(model,"root")
 ET.SubElement(root,"mxCell",id="0")

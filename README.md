@@ -1,8 +1,14 @@
 # Volt Energy Management System
 
+[![CI status](https://github.com/vasibreban27/volt-energy-management-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vasibreban27/volt-energy-management-system/actions/workflows/ci.yml)
+
 A distributed application for managing energy meters, tracking hourly consumption, and delivering overconsumption alerts. The Romanian-language web interface provides separate client and administrator workflows, including device management, consumption history, and live customer support.
 
 The repository contains the complete application, Docker Compose configuration, database migrations, test suites, and the GitLab CI/CD configuration used for its Azure deployment.
+
+![Volt consumption page with a daily summary and an hourly energy chart](docs/images/volt-consumption.png)
+
+*The Romanian-language consumption page with demo readings.*
 
 ## What users can do
 
@@ -101,6 +107,8 @@ The system was successfully deployed to an Ubuntu VM on Microsoft Azure using Gi
 The [Azure runbook](docs/azure-deployment.md) maps the historical settings to their files and explains how the component-level GitLab pipelines relate to this monorepo.
 
 ## Verification
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pushes and pull requests targeting `main`. It runs the Maven test suites for all eight Java applications and checks the frontend with `npm ci`, lint, and a production build. Disposable PostgreSQL instances enable the database-backed tests in monitoring and customer support.
 
 - Use Java 21 and each backend's Maven wrapper to run its tests. The service guides identify any PostgreSQL, RabbitMQ, or Docker prerequisites.
 - Run `npm ci`, `npm run lint`, and `npm run build` from `frontend`. Install Chromium with `npx playwright install chromium` and run `npm run test:e2e` to test desktop and mobile layouts.
