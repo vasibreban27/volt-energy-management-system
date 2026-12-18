@@ -1,0 +1,108 @@
+name: monitoring-service
+services:
+  monitoring-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT}:5432"
+    volumes:
+      - monitoring-db-data:/var/lib/postgresql/data
+    networks: [monitoring-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  monitoring-service:
+    build: .
+    image: monitoring-service:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      INGEST_QUEUE: ingest.monitoring.1
+      MONITORING_INSTANCE: monitoring-1
+    depends_on:
+      monitoring-db:
+        condition: service_healthy
+      data-rabbitmq:
+        condition: service_healthy
+      sync-rabbitmq:
+        condition: service_healthy
+      load-balancing-service:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT}:${SERVER_PORT}"
+    volumes:
+      - ./logs:/app/logs
+    networks: [monitoring-data, sd-proxy]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${SERVER_PORT}/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  monitoring-2:
+    image: monitoring-service:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      INGEST_QUEUE: ingest.monitoring.2
+      MONITORING_INSTANCE: monitoring-2
+    depends_on:
+      monitoring-db:
+        condition: service_healthy
+      data-rabbitmq:
+        condition: service_healthy
+      sync-rabbitmq:
+        condition: service_healthy
+      load-balancing-service:
+        condition: service_healthy
+    networks: [monitoring-data, sd-proxy]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${SERVER_PORT}/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  monitoring-3:
+    image: monitoring-service:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      INGEST_QUEUE: ingest.monitoring.3
+      MONITORING_INSTANCE: monitoring-3
+    depends_on:
+      monitoring-db:
+        condition: service_healthy
+      data-rabbitmq:
+        condition: service_healthy
+      sync-rabbitmq:
+        condition: service_healthy
+      load-balancing-service:
+        condition: service_healthy
+    networks: [monitoring-data, sd-proxy]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${SERVER_PORT}/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+volumes:
+  monitoring-db-data:
+    external: true
+    name: monitoring-service_monitoring-db-data
+
+networks:
+  monitoring-data:
+    driver: bridge
+  sd-proxy:
+    external: true

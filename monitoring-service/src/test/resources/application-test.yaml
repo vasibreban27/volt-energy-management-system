@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: ""
+    username: ""
+    password: ""
+  rabbitmq:
+    password: test
+app:
+  environment: test
+  logging:
+    file-path: ./target/test-logs
+    archive-path: ./target/test-logs/archive
+  jwt:
+    secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    issuer: auth-service

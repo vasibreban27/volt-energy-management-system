@@ -1,0 +1,9 @@
+logging:
+  level:
+    root: INFO
+    ro.utcn.ds.monitoringservice: ${APP_LOG_LEVEL:DEBUG}
+
+management:
+  health:
+    rabbit:
+      enabled: false
