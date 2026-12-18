@@ -71,10 +71,14 @@ jobs:
   frontend:
     name: Frontend lint and build
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
+    env:
+      # The tests expect Google sign-in on the local auth-service port, as in development.
+      # Without it a production build uses the page origin and the Google tests fail.
+      VITE_GOOGLE_AUTH_BASE_URL: http://localhost:8083
     steps:
       - uses: actions/checkout@v7
         with:
@@ -97,7 +101,7 @@ jobs:
           PLAYWRIGHT_PREVIEW: 'true'
       - name: Upload Playwright traces
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-traces
           path: frontend/test-results

@@ -1,52 +1,67 @@
-# Weekly dependency updates. Spring artifacts are grouped so each service gets one Spring PR.
+# Weekly dependency updates, grouped so each week brings one pull request per ecosystem
+# instead of one per service and library.
 version: 2
 updates:
+  # Maven libraries and the Maven wrapper for all eight Java services.
   - package-ecosystem: maven
-    directory: /auth-service
+    directories:
+      - /auth-service
+      - /user-service
+      - /device-service
+      - /monitoring-service
+      - /load-balancing-service
+      - /simulator
+      - /websocket-service
+      - /customer-support-service
     schedule: {interval: weekly}
+    open-pull-requests-limit: 3
     groups:
-      spring: {patterns: ["org.springframework*"]}
-  - package-ecosystem: maven
-    directory: /user-service
-    schedule: {interval: weekly}
-    groups:
-      spring: {patterns: ["org.springframework*"]}
-  - package-ecosystem: maven
-    directory: /device-service
-    schedule: {interval: weekly}
-    groups:
-      spring: {patterns: ["org.springframework*"]}
-  - package-ecosystem: maven
-    directory: /monitoring-service
-    schedule: {interval: weekly}
-    groups:
-      spring: {patterns: ["org.springframework*"]}
-  - package-ecosystem: maven
-    directory: /load-balancing-service
-    schedule: {interval: weekly}
-    groups:
-      spring: {patterns: ["org.springframework*"]}
-  - package-ecosystem: maven
-    directory: /simulator
-    schedule: {interval: weekly}
-    groups:
-      spring: {patterns: ["org.springframework*"]}
-  - package-ecosystem: maven
-    directory: /websocket-service
-    schedule: {interval: weekly}
-    groups:
-      spring: {patterns: ["org.springframework*"]}
-  - package-ecosystem: maven
-    directory: /customer-support-service
-    schedule: {interval: weekly}
-    groups:
-      spring: {patterns: ["org.springframework*"]}
+      java-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Major versions (Spring Boot 5, a new springdoc line, ...) need a planned migration.
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+
   - package-ecosystem: npm
     directory: /frontend
     schedule: {interval: weekly}
+    open-pull-requests-limit: 3
+    groups:
+      frontend-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Babel 8, a newer Node.js types line and other majors need a planned migration.
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
+    groups:
+      github-actions:
+        patterns: ["*"]
+
   - package-ecosystem: docker
-    directories: ["/*-service", "/simulator", "/frontend"]
+    directories:
+      - /auth-service
+      - /user-service
+      - /device-service
+      - /monitoring-service
+      - /load-balancing-service
+      - /simulator
+      - /websocket-service
+      - /customer-support-service
+      - /frontend
     schedule: {interval: weekly}
+    groups:
+      docker-images:
+        patterns: ["*"]
+    ignore:
+      # The services are built and tested for Java 21 (LTS). Moving to Java 25 is a deliberate
+      # upgrade of the JDK images, the Maven release level and CI together.
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
+      # Node.js 22 matches the frontend engines field and CI.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
