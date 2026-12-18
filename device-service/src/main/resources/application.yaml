@@ -15,6 +15,9 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # Demo data lives in db/seed and is added only by the dev profile. Databases that
+    # applied the old V2 seed before it moved keep validating.
+    ignore-migration-patterns: "*:missing"
 
   http:
     clients:

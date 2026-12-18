@@ -1,2 +1,7 @@
+spring:
+  flyway:
+    # Local development also loads the demo profiles from db/seed.
+    locations: classpath:db/migration,classpath:db/seed
+
 app:
   environment: dev

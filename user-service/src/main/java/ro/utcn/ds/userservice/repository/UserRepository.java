@@ -19,11 +19,12 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
 
     Optional<User> findByEmailIgnoreCase(String email);
 
-    boolean existsByUsername(String username);
+    // Usernames and emails are unique regardless of letter case (see the V4 migration).
+    boolean existsByUsernameIgnoreCase(String username);
 
-    boolean existsByEmail(String email);
+    boolean existsByEmailIgnoreCase(String email);
 
-    boolean existsByUsernameAndIdNot(String username, UUID id);
+    boolean existsByUsernameIgnoreCaseAndIdNot(String username, UUID id);
 
-    boolean existsByEmailAndIdNot(String email, UUID id);
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, UUID id);
 }

@@ -84,12 +84,12 @@ class UserServiceImplTest {
         String expectedMessage;
 
         if (field.equals("username")) {
-            when(userRepository.existsByUsername(request.username()))
+            when(userRepository.existsByUsernameIgnoreCase(request.username()))
                     .thenReturn(true);
 
             expectedMessage = ErrorMessages.USERNAME_ALREADY_EXISTS;
         } else {
-            when(userRepository.existsByEmail(request.email()))
+            when(userRepository.existsByEmailIgnoreCase(request.email()))
                     .thenReturn(true);
 
             expectedMessage = ErrorMessages.EMAIL_ALREADY_EXISTS;
@@ -150,7 +150,7 @@ class UserServiceImplTest {
         when(userRepository.findByIdForUpdate(USER_ID))
                 .thenReturn(Optional.of(existing));
 
-        when(userRepository.existsByEmailAndIdNot(request.email(), USER_ID))
+        when(userRepository.existsByEmailIgnoreCaseAndIdNot(request.email(), USER_ID))
                 .thenReturn(true);
 
         assertBusinessException(
@@ -162,7 +162,7 @@ class UserServiceImplTest {
         assertThat(existing.getFirstName()).isEqualTo("Vasile");
         assertThat(existing.getEmail()).isEqualTo("vasile@example.com");
 
-        verify(userRepository).existsByUsernameAndIdNot(
+        verify(userRepository).existsByUsernameIgnoreCaseAndIdNot(
                 request.username(),
                 USER_ID
         );

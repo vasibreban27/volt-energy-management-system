@@ -9,6 +9,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import ro.utcn.ds.userservice.domain.enums.Role;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 @Entity
@@ -46,4 +47,11 @@ public class User {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /** Emails are stored in lower case so lookups and the unique index agree. */
+    @PrePersist
+    @PreUpdate
+    void normalizeEmail() {
+        if (email != null) email = email.strip().toLowerCase(Locale.ROOT);
+    }
 }

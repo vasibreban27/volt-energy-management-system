@@ -138,18 +138,21 @@ class UserApiIntegrationTest {
     }
 
     @ParameterizedTest(name = "POST duplicate {0} returns 409")
-    @ValueSource(strings = {"username", "email"})
-    void duplicateCreateReturnsConflictWithoutInsertingAUser(String field)
+    @ValueSource(strings = {"username", "email", "USERNAME", "EMAIL"})
+    void duplicateCreateReturnsConflictWithoutInsertingAUser(String variant)
             throws Exception {
 
         User existing = saveUser("existing", "existing@example.com");
+        // Upper-case variants must collide with the existing lower-case values.
+        boolean upper = variant.equals(variant.toUpperCase());
+        String field = variant.toLowerCase();
 
         String username = field.equals("username")
-                ? "existing"
+                ? (upper ? "Existing" : "existing")
                 : "another";
 
         String email = field.equals("email")
-                ? "existing@example.com"
+                ? (upper ? "Existing@EXAMPLE.com" : "existing@example.com")
                 : "another@example.com";
 
         String expectedMessage = field.equals("username")

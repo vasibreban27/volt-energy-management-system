@@ -30,8 +30,8 @@ public class UserValidator {
 
     public void validateUniqueness(String username, String email, UUID excludedUserId) {
         boolean usernameExists = excludedUserId == null
-                ? userRepository.existsByUsername(username)
-                : userRepository.existsByUsernameAndIdNot(username, excludedUserId);
+                ? userRepository.existsByUsernameIgnoreCase(username)
+                : userRepository.existsByUsernameIgnoreCaseAndIdNot(username, excludedUserId);
 
         if (usernameExists) {
             throw new BusinessException(
@@ -41,8 +41,8 @@ public class UserValidator {
         }
 
         boolean emailExists = excludedUserId == null
-                ? userRepository.existsByEmail(email)
-                : userRepository.existsByEmailAndIdNot(email, excludedUserId);
+                ? userRepository.existsByEmailIgnoreCase(email)
+                : userRepository.existsByEmailIgnoreCaseAndIdNot(email, excludedUserId);
 
         if (emailExists) {
             throw new BusinessException(
