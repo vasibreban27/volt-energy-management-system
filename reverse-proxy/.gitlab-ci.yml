@@ -1,0 +1,21 @@
+stages:
+  - deploy
+
+deploy-azure:
+  stage: deploy
+  image: alpine:3.20
+  tags:
+    - saas-linux-small-amd64
+  resource_group: azure-reverse-proxy
+  environment:
+    name: azure-reverse-proxy
+  variables:
+    DEPLOY_SERVICE: reverse-proxy
+    DEPLOY_USES_REGISTRY: "false"
+    DEPLOY_EXTRA_FILES: dynamic.yaml
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $DEPLOY_HOST && $DEPLOY_USER'
+  before_script:
+    - apk add --no-cache openssh-client
+  script:
+    - sh deploy/azure/deploy.sh

@@ -1,0 +1,95 @@
+http:
+  serversTransports:
+    no-reuse:
+      maxIdleConnsPerHost: -1
+  routers:
+    frontend:
+      rule: "!PathPrefix(`/api/`) && !PathPrefix(`/internal/`) && !PathPrefix(`/ws/`) && !PathPrefix(`/oauth2/`) && !PathPrefix(`/login/oauth2/`)"
+      priority: 1
+      entryPoints: [websecure]
+      service: frontend
+    auth:
+      rule: "PathPrefix(`/api/auth/`) && !Path(`/api/auth/authorize`)"
+      entryPoints: [websecure]
+      service: auth
+      middlewares: [authorize]
+    users:
+      rule: "Path(`/api/users`) || PathPrefix(`/api/users/`)"
+      entryPoints: [websecure]
+      service: users
+      middlewares: [authorize]
+    devices:
+      rule: "Path(`/api/devices`) || PathPrefix(`/api/devices/`)"
+      entryPoints: [websecure]
+      service: devices
+      middlewares: [authorize]
+    consumption:
+      rule: "Path(`/api/consumption`) || PathPrefix(`/api/consumption/`)"
+      entryPoints: [websecure]
+      service: monitoring
+      middlewares: [authorize]
+    support:
+      rule: "PathPrefix(`/api/support/`)"
+      entryPoints: [websecure]
+      service: support
+      middlewares: [authorize]
+    alerts-socket:
+      rule: "Path(`/ws/alerts`)"
+      entryPoints: [websecure]
+      service: websocket
+      middlewares: [authorize]
+    support-socket:
+      rule: "Path(`/ws/support`)"
+      entryPoints: [websecure]
+      service: websocket
+      middlewares: [authorize]
+    chat-socket:
+      rule: "Path(`/ws/chat`)"
+      entryPoints: [websecure]
+      service: support
+      middlewares: [authorize]
+    google:
+      rule: "PathPrefix(`/oauth2/`) || PathPrefix(`/login/oauth2/`)"
+      entryPoints: [websecure]
+      service: auth
+  middlewares:
+    authorize:
+      forwardAuth:
+        address: '{{ env "AUTH_SERVICE_URL" }}/api/auth/authorize'
+        trustForwardHeader: false
+        authRequestHeaders: [Authorization, Cookie, X-XSRF-TOKEN, Origin]
+
+  services:
+    frontend:
+      loadBalancer:
+        servers:
+          - url: http://frontend:80
+    auth:
+      loadBalancer:
+        servers:
+          - url: '{{ env "AUTH_SERVICE_URL" }}'
+    users:
+      loadBalancer:
+        servers:
+          - url: '{{ env "USER_SERVICE_URL" }}'
+    devices:
+      loadBalancer:
+        servers:
+          - url: '{{ env "DEVICE_SERVICE_URL" }}'
+    # One URL: monitoring-service is a Swarm service with 3 replicas, and its
+    # virtual IP spreads connections over them. Connection reuse is off so that
+    # every request opens a new connection and can reach another replica (the
+    # X-Monitoring-Replica response header shows which one answered).
+    monitoring:
+      loadBalancer:
+        serversTransport: no-reuse
+        servers:
+          - url: '{{ env "MONITORING_SERVICE_URL" }}'
+    websocket:
+      loadBalancer:
+        servers:
+          - url: '{{ env "WEBSOCKET_SERVICE_URL" }}'
+    support:
+      loadBalancer:
+        servers:
+          - url: '{{ env "CUSTOMER_SUPPORT_SERVICE_URL" }}'
