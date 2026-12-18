@@ -1,4 +1,4 @@
-package ro.utcn.ds.deviceservice.service.implementation;
+package ro.utcn.ds.deviceservice.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;

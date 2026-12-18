@@ -1,9 +1,9 @@
-package ro.utcn.ds.loadbalancing;
+package ro.utcn.ds.loadbalancing.config;
 
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
-import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -50,8 +50,8 @@ public class RoutingConfig {
     }
 
     @Bean
-    org.springframework.amqp.rabbit.core.RabbitTemplate rabbitTemplate(ConnectionFactory connection) {
-        var template = new org.springframework.amqp.rabbit.core.RabbitTemplate(connection);
+    RabbitTemplate rabbitTemplate(ConnectionFactory connection) {
+        var template = new RabbitTemplate(connection);
         template.setMandatory(true);
         return template;
     }

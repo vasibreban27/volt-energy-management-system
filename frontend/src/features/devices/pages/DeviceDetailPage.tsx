@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import BarChartRounded from '@mui/icons-material/BarChartRounded'
 import ElectricalServicesRounded from '@mui/icons-material/ElectricalServicesRounded'
@@ -27,15 +26,11 @@ export default function DeviceDetailPage() {
 
   return (
     <div className="dashboard-content device-detail-page">
-      <Link className="device-back" to="/devices">
-        <ArrowBackRounded /> Înapoi la dispozitive
-      </Link>
       {resource.status === 'loading' && <DeviceState loading />}
       {resource.status === 'error' && (
         <DeviceState
           error={resource.error}
           retry={() => setAttempt((value) => value + 1)}
-          back
         />
       )}
       {device && (

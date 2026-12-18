@@ -54,6 +54,13 @@ class SupportHttpIntegrationTest {
                 .build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(403, csrfDenied.statusCode());
 
+        var tooShort = http.send(HttpRequest.newBuilder(uri)
+                .header("Authorization", "Bearer " + token(owner))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"question\":\" a \"}"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(400, tooShort.statusCode());
+
         HttpResponse<String> cookieRule = http.send(HttpRequest.newBuilder(uri)
                 .header("Cookie", "access_token=" + token(owner) + "; XSRF-TOKEN=csrf-example")
                 .header("X-XSRF-TOKEN", "csrf-example")

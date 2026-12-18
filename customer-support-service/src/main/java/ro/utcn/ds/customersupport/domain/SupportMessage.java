@@ -1,4 +1,4 @@
-package ro.utcn.ds.customersupport;
+package ro.utcn.ds.customersupport.domain;
 
 import java.time.Instant;
 import java.util.UUID;

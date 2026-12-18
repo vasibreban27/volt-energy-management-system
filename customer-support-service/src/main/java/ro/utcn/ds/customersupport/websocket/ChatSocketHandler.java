@@ -1,5 +1,6 @@
-package ro.utcn.ds.customersupport.chat;
+package ro.utcn.ds.customersupport.websocket;
 
+import ro.utcn.ds.customersupport.repository.ChatStore;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

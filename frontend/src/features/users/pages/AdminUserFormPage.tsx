@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
+import { useNavigate, useParams } from 'react-router'
 import UserForm from '../components/UserForm'
 import ResourceState from '../../../components/common/ResourceState'
 import { usersApi } from '../usersApi'
@@ -33,9 +32,6 @@ export default function AdminUserFormPage() {
 
   return (
     <div className="dashboard-content admin-page">
-      <Link className="device-back" to="/admin/users">
-        <ArrowBackRounded /> Înapoi la utilizatori
-      </Link>
       <div className="page-heading">
         <div>
           <span className="form-eyebrow">ADMINISTRARE UTILIZATORI</span>

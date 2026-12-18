@@ -1,68 +1,83 @@
-# Energy Management System — Assignments
+# Energy Management System
 
-Acest repository este punctul de intrare pentru proiectul de Sisteme Distribuite. Prezinta arhitectura completa, diagrama de deployment si configuratia comuna a brokerilor RabbitMQ. Codul aplicatiilor este pastrat in repository-uri separate si se cloneaza in directoarele de mai jos.
+A distributed application for managing energy meters, tracking hourly consumption, and delivering overconsumption alerts. The Romanian-language web interface provides separate client and administrator workflows, including device management, consumption history, and live customer support.
 
-## Componente si teme
+The repository contains the complete application, Docker Compose configuration, database migrations, test suites, and the GitLab CI/CD configuration used for its Azure deployment.
 
-| Tema | Director local | Rol | Cod si documentatie |
-| --- | --- | --- | --- |
-| 1 | `auth-service` | Login local/Google, JWT si autorizare | [Auth service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_authservice) |
-| 1 | `user-service` | Profiluri si roluri; publica evenimente de utilizator pentru tema 2 | [User service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_userservice) |
-| 1 | `device-service` | Dispozitive si asocieri; consuma evenimente de utilizator si publica evenimente de dispozitiv | [Device service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_deviceservice) |
-| 1, 2 si 3 | `frontend` | Interfata, istoric de consum, alerte si chat de suport | [Frontend](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_frontend) |
-| 1, 2 si 3 | `reverse-proxy` | Traefik, rute API/WebSocket si pornirea stack-ului Docker Compose | [Reverse proxy](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy) |
-| 2 si 3 | `monitoring-service` | Consuma citiri, calculeaza consumul si publica alerte | [Monitoring service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_monitoringservice) |
-| 2 si 3 | `simulator` | Genereaza valori sintetice pentru dispozitivele active | [Simulator](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator) |
-| 2 | `messaging` | Configureaza brokerii RabbitMQ pentru sincronizare si masuratori | [Configuratie si cozi](messaging/README.md) |
-| 3 | `websocket-service` | Livreaza alertele si raspunsurile AI catre clientii conectati prin WebSocket | [WebSocket service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_websocketservice) |
-| 3 | `customer-support-service` | Raspunsuri directe pentru 11 reguli si raspunsuri AI asincrone | [Customer support service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_customersupportservice) |
-| 3 | `load-balancing-service` | Distribuie citirile dupa deviceId catre trei cozi monitoring | [Load balancing service](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_loadbalancingservice) |
+## Components
 
-Tema 2 extinde serviciile din tema 1. Modificarile pentru sincronizare sunt in `user-service` si `device-service`, iar pagina de istoric este in `frontend`; aceste componente nu sunt duplicate aici.
+| Component | Responsibility |
+| --- | --- |
+| [Auth service](auth-service/README.md) | Local and Google sign-in, session cookies, JWTs, and account lifecycle |
+| [User service](user-service/README.md) | User profiles, roles, search, and profile synchronization |
+| [Device service](device-service/README.md) | Device inventory, ownership, consumption thresholds, and device synchronization |
+| [Monitoring service](monitoring-service/README.md) | Measurement ingestion, hourly aggregation, and threshold alerts |
+| [Load-balancing service](load-balancing-service/README.md) | Routes measurements to monitoring queues by device ID |
+| [Simulator](simulator/README.md) | Generates synthetic measurements for discovered devices |
+| [WebSocket service](websocket-service/README.md) | Delivers alerts and asynchronous support replies to authenticated browsers |
+| [Customer support service](customer-support-service/README.md) | Rule-based and Gemini-assisted answers, plus live client–admin chat |
+| [Frontend](frontend/README.md) | React, TypeScript, and Vite application served by Nginx in Docker |
+| [Reverse proxy](reverse-proxy/README.md) | Traefik routes and local Docker Compose entry point |
+| [Messaging](messaging/README.md) | Separate RabbitMQ brokers for synchronization and runtime data |
 
-## Arhitectura
+## Architecture
 
-Browserul trimite cererile prin Traefik catre frontend si API-uri. Fiecare microserviciu are propria baza PostgreSQL. `user-service` publica evenimente despre utilizatori, iar `device-service` le consuma si publica evenimente despre dispozitive pe brokerul de sincronizare. Cele trei simulatoare impart dispozitivele determinist si trimit masuratori in coada centrala. `load-balancing-service` repartizeaza citirile dupa `deviceId` catre trei cozi, fiecare consumata de o instanta monitoring. Instantele impart aceeasi baza si Traefik distribuie cererile HTTP catre ele. `customer-support-service` raspunde prin reguli sau AI si gestioneaza chatul client–admin prin WebSocket; `websocket-service` livreaza alertele si raspunsurile AI.
+Traefik serves the frontend and routes HTTP and WebSocket requests. Auth, user, device, monitoring, and customer support each own a PostgreSQL database. The three monitoring replicas share the monitoring database. User and device changes are written to transactional outboxes and distributed through the synchronization broker.
 
-![Diagrama de deployment](deployment-diagram.drawio.png)
+Three simulator instances partition devices by ID and publish readings to the data broker. The load-balancing service assigns each device to a stable monitoring queue. Monitoring stores readings, aggregates hourly consumption, and publishes alerts. WebSocket service pushes alerts and asynchronous support replies to browsers. Live chat connects directly to customer support through Traefik.
 
-[Deschide diagrama editabila in draw.io](deployment-diagram.drawio) · [Export PNG](deployment-diagram.drawio.png)
+![Local deployment topology](deployment-diagram.drawio.png)
 
-Diagrama prezinta stack-ul temei 3, cu 21 de containere: trei simulatoare, trei replici monitoring, serviciul de load balancing, serviciul WebSocket, serviciul de suport, cinci baze PostgreSQL si doi brokeri RabbitMQ, alaturi de celelalte servicii. Replicile monitoring folosesc aceeasi baza de date. Conexiunile dintre containere folosesc numele serviciilor Docker, nu IP-uri fixe. `8000:80` inseamna portul 8000 pe gazda si portul 80 in container.
+The local topology runs 21 containers. The [editable diagram](deployment-diagram.drawio) includes service connections, Docker networks, and host ports.
 
-## Pornire locala
+## Run locally
 
-Este necesar Docker Desktop cu Docker Compose care suporta `include`. Cloneaza cele zece repository-uri ale aplicatiilor in interiorul acestui director, pastrand exact numele directoarelor din tabel; `messaging` se afla deja aici. De exemplu:
+Use Docker Engine or Docker Desktop with Linux containers, Docker Compose with support for `include`, and PowerShell. All application sources are available after a single clone.
+
+From the repository root, initialize the local environment files:
 
 ```powershell
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_authservice.git auth-service
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_userservice.git user-service
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_deviceservice.git device-service
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_frontend.git frontend
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy.git reverse-proxy
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_monitoringservice.git monitoring-service
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_simulator.git simulator
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_loadbalancingservice.git load-balancing-service
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_customersupportservice.git customer-support-service
-git clone https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_websocketservice.git websocket-service
+Get-ChildItem -Path '*/.env.example' -File -Force | ForEach-Object {
+    $target = Join-Path $_.DirectoryName '.env'
+    if (-not (Test-Path -LiteralPath $target)) {
+        Copy-Item -LiteralPath $_.FullName -Destination $target
+    }
+}
 ```
 
-La prima pornire, copiaza `.env.example` in `.env` in fiecare serviciu backend, in `simulator`, `messaging` si `reverse-proxy`. Completeaza parolele, foloseste acelasi `JWT_SECRET`/`JWT_ISSUER` in backend-uri si aceleasi credentiale RabbitMQ in serviciile care comunica prin broker. Configureaza `GEMINI_API_KEY` numai in `customer-support-service/.env`. Fisierele `.env` sunt locale si nu se publica.
-
-Din `reverse-proxy`:
+- Set the PostgreSQL credentials in each database-backed service. Match the database and application passwords wherever the template defines both.
+- Set one Base64-encoded JWT signing secret of at least 32 decoded bytes in all six HTTP and WebSocket backends. Keep `JWT_ISSUER` consistent.
+- Set the RabbitMQ credentials in `messaging/.env` and use the same credentials in the services that connect to either broker. The broker template names its username `RABBITMQ_USER`. The clients use `RABBITMQ_USERNAME`.
+- Google sign-in and Gemini are optional. Configure them in [auth-service](auth-service/README.md) and [customer-support-service](customer-support-service/README.md), respectively.
 
 ```powershell
+cd reverse-proxy
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 docker compose ps
-docker compose logs -f simulator monitoring-service
 ```
 
-Aplicatia este la [http://localhost:8000](http://localhost:8000). Configuratia detaliata, primul administrator si testele integrate sunt documentate in [README-ul reverse-proxy](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy). Cele doua interfete RabbitMQ sunt la [localhost:15672](http://localhost:15672) si [localhost:15673](http://localhost:15673).
+Open [the application](http://localhost:8000). To create the first administrator, register a local account, run the following command from `reverse-proxy`, then sign out and back in.
 
-Volumele Docker pastreaza bazele si datele brokerilor intre reporniri. Masuratorile sunt sintetice; simulatorul nu genereaza retroactiv valori pentru perioadele in care calculatorul este oprit sau in sleep.
+```powershell
+.\scripts\promote-admin.ps1 -Username your.username
+```
 
-## Verificare
+The [gateway guide](reverse-proxy/README.md) covers local ports, persistent Docker volumes, startup validation, and troubleshooting.
 
-- [Planul de testare](https://gitlab.com/ds2026_30644_breban_vasile/ds2026_30644_breban_vasile_reverseproxy/-/blob/main/docs/PLAN-TESTARE.md) acopera scenariile manuale din interfata si API.
-- Din directorul general, `python .\reverse-proxy\tests\docker-smoke.py` ruleaza testul de integrare cu containere temporare.
-- README-ul fiecarui repository explica API-ul, configuratia si testele proprii.
+## Azure deployment with GitLab CI/CD
+
+The system was successfully deployed to an Ubuntu VM on Microsoft Azure using GitLab CI/CD. The Azure resources were deleted after the deployment to preserve student subscription credits. The original deployment configuration is included here for reference and reproduction.
+
+- **Build and delivery** — Application pipelines ran Maven tests or the frontend build, published commit-SHA-tagged images to GitLab Container Registry on `main`, and deployed them over SSH. RabbitMQ and Traefik used public images.
+- **Access and configuration** — The pipelines used protected GitLab variables for the SSH host and user, plus file variables for the private key and verified host key. Runtime secrets lived in per-service `.env.production` files on the VM. The frontend build received the public origin for Google sign-in.
+- **Runtime** — Docker Compose ran the foundational services, frontend, gateway, and brokers. A single-node Docker Swarm used the attachable `sd-proxy` overlay for shared service discovery. Swarm task slots assigned the three monitoring consumers and three simulator partitions. Monitoring replicas shared PostgreSQL.
+- **Public gateway** — Azure DNS pointed to Traefik on ports 80 and 443. Traefik redirected HTTP to HTTPS and obtained a Let's Encrypt certificate. Databases, brokers, and the Traefik dashboard stayed off the public gateway.
+
+The [Azure runbook](docs/azure-deployment.md) maps the historical settings to their files and explains how the component-level GitLab pipelines relate to this monorepo.
+
+## Verification
+
+- Use Java 21 and each backend's Maven wrapper to run its tests. The service guides identify any PostgreSQL, RabbitMQ, or Docker prerequisites.
+- Run `npm ci`, `npm run lint`, and `npm run build` from `frontend`. Install Chromium with `npx playwright install chromium` and run `npm run test:e2e` to test desktop and mobile layouts.
+- From the root, run `python reverse-proxy/tests/docker-smoke.py` against isolated Docker resources. See the [gateway guide](reverse-proxy/README.md#verification) for the browser and alert scenarios.
+- See the [project review](docs/project-review.md) for known issues and follow-up improvements.

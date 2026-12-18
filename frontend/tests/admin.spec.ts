@@ -266,7 +266,11 @@ test('admin creates a complete account and manages its profile without changing 
 }) => {
   const api = await setupApi(page)
   await page.goto('/')
-  await page.getByRole('link', { name: 'Gestionează utilizatorii' }).click()
+  const home = page.getByRole('main')
+  await expect(home.locator('.button--primary')).toHaveCount(1)
+  await expect(page.getByRole('navigation', { name: 'Navigare principală' })
+    .getByRole('link', { name: 'Toate dispozitivele' })).toBeVisible()
+  await home.getByRole('link', { name: 'Gestionează utilizatorii' }).click()
   await expect(page.getByRole('table', { name: 'Utilizatori' })).toBeVisible()
   await page
     .getByRole('link', { name: 'Adaugă utilizator', exact: true })
@@ -338,7 +342,7 @@ test('device create and edit preserve the separate assignment contract', async (
   await page.getByRole('link', { name: 'Adaugă dispozitiv' }).click()
   await page.getByLabel('Nume dispozitiv', { exact: true }).fill('Contor nou')
   await page
-    .getByLabel('Consum maxim configurat', { exact: true })
+    .getByLabel('Consum maxim pe oră (kWh)', { exact: true })
     .fill('2,345')
   await page.getByRole('button', { name: 'Creează dispozitivul' }).click()
   await expect(page.getByRole('heading', { name: 'Contor nou.' })).toBeVisible()
@@ -691,7 +695,7 @@ test('backend device validation is displayed beside its field', async ({
     'Verifică datele introduse',
   )
   await expect(
-    page.getByLabel('Consum maxim configurat', { exact: true }),
+    page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }),
   ).toHaveAttribute('aria-invalid', 'true')
 })
 
@@ -823,6 +827,7 @@ test('unknown records show an error rather than an editable form', async ({
 test('admin pages fit the viewport', async ({ page }, testInfo) => {
   await setupApi(page)
   for (const [path, heading, file] of [
+    ['/', 'Bine ai venit, Maria.', 'home'],
     ['/admin/users', 'Utilizatori.', 'users'],
     ['/admin/users/new', 'Adaugă utilizator.', 'new-user'],
     [`/admin/users/${clientId}`, 'Client 02.', 'user-detail'],

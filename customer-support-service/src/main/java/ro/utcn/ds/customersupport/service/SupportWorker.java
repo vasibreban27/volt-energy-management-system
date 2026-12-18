@@ -1,5 +1,6 @@
-package ro.utcn.ds.customersupport;
+package ro.utcn.ds.customersupport.service;
 
+import ro.utcn.ds.customersupport.client.GeminiClient;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

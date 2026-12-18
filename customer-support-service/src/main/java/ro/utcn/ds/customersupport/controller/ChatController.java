@@ -1,5 +1,6 @@
-package ro.utcn.ds.customersupport.chat;
+package ro.utcn.ds.customersupport.controller;
 
+import ro.utcn.ds.customersupport.repository.ChatStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;

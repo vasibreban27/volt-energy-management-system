@@ -146,7 +146,13 @@ export default function LiveChatPage() {
         {conversations.length === 0 && <p>Nu există conversații încă.</p>}
         {conversations.map((conversation) => <button key={conversation.id} type="button"
           className={selected === conversation.id ? 'chat-selected' : ''}
-          onClick={() => { setMessages([]); setSelected(conversation.id) }}>
+          aria-pressed={selected === conversation.id}
+          onClick={() => {
+            if (selected === conversation.id) return
+            selectedRef.current = conversation.id
+            setMessages([])
+            setSelected(conversation.id)
+          }}>
           {conversationLabel(conversation)} · {new Date(conversation.updatedAt).toLocaleString('ro-RO')}
         </button>)}
       </nav>}

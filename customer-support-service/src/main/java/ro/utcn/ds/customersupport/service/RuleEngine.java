@@ -1,4 +1,4 @@
-package ro.utcn.ds.customersupport;
+package ro.utcn.ds.customersupport.service;
 
 import org.springframework.stereotype.Component;
 

@@ -6,7 +6,7 @@ import BarChartRounded from '@mui/icons-material/BarChartRounded'
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded'
 import PeopleOutlineRounded from '@mui/icons-material/PeopleOutlineRounded'
 import LogoutRounded from '@mui/icons-material/LogoutRounded'
-import EnergySavingsLeafOutlined from '@mui/icons-material/EnergySavingsLeafOutlined'
+import ForumOutlined from '@mui/icons-material/ForumOutlined'
 import SupportAgentOutlined from '@mui/icons-material/SupportAgentOutlined'
 import Brand from '../Brand'
 import { useAuth } from '../../features/auth/authContext'
@@ -49,7 +49,7 @@ export default function Sidebar() {
           <SupportAgentOutlined /> Suport
         </NavLink>
         <NavLink to="/chat" className="sidebar-link">
-          <SupportAgentOutlined /> {user?.role === 'ADMIN' ? 'Chat clienți' : 'Chat administrator'}
+          <ForumOutlined /> {user?.role === 'ADMIN' ? 'Chat clienți' : 'Chat administrator'}
         </NavLink>
         {user?.role === 'ADMIN' && (
           <>
@@ -66,11 +66,6 @@ export default function Sidebar() {
         </NavLink>
       </nav>
       <div className="sidebar-bottom">
-        <div className="sidebar-message">
-          <EnergySavingsLeafOutlined />
-          <strong>Fiecare watt contează.</strong>
-          <p>Mai multă atenție pentru energia de zi cu zi.</p>
-        </div>
         <div className="sidebar-profile">
           <span className="avatar">
             {user?.firstName?.[0]}

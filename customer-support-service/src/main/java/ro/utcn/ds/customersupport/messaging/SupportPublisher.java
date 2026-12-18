@@ -1,4 +1,4 @@
-package ro.utcn.ds.customersupport;
+package ro.utcn.ds.customersupport.messaging;
 
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;

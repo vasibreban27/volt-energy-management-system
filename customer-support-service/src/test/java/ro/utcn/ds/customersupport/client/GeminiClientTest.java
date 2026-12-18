@@ -1,4 +1,4 @@
-package ro.utcn.ds.customersupport;
+package ro.utcn.ds.customersupport.client;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;

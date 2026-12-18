@@ -1,5 +1,7 @@
-package ro.utcn.ds.customersupport;
+package ro.utcn.ds.customersupport.controller;
 
+import ro.utcn.ds.customersupport.domain.SupportMessage;
+import ro.utcn.ds.customersupport.service.SupportService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -16,22 +18,26 @@ import java.util.UUID;
 @RequestMapping("/api/support/messages")
 @RequiredArgsConstructor
 public class SupportController {
-    public record NewMessage(@NotBlank @Size(min = 2, max = 1000) String question) {}
+    public record NewMessage(@NotBlank @Size(min = 2, max = 1000) String question) {
+        public NewMessage {
+            if (question != null) {
+                question = question.strip();
+            }
+        }
+    }
 
-    private final RuleEngine rules;
-    private final SupportRepository repository;
+    private final SupportService support;
 
     @PostMapping
     public ResponseEntity<SupportMessage> ask(@Valid @RequestBody NewMessage request, Authentication authentication) {
         UUID userId = UUID.fromString(authentication.getName());
-        String question = request.question().trim();
-        RuleEngine.Rule rule = rules.match(question).orElse(null);
-        SupportMessage message = repository.create(userId, question, rule);
-        return ResponseEntity.status(rule == null ? HttpStatus.ACCEPTED : HttpStatus.OK).body(message);
+        SupportMessage message = support.ask(userId, request.question());
+        HttpStatus status = "PENDING".equals(message.status()) ? HttpStatus.ACCEPTED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(message);
     }
 
     @GetMapping
     public List<SupportMessage> history(Authentication authentication) {
-        return repository.recent(UUID.fromString(authentication.getName()));
+        return support.history(UUID.fromString(authentication.getName()));
     }
 }

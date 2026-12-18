@@ -1,5 +1,10 @@
 package ro.utcn.ds.customersupport;
 
+import ro.utcn.ds.customersupport.client.GeminiClient;
+import ro.utcn.ds.customersupport.messaging.SupportPublisher;
+import ro.utcn.ds.customersupport.repository.SupportRepository;
+import ro.utcn.ds.customersupport.service.RuleEngine;
+import ro.utcn.ds.customersupport.service.SupportWorker;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +45,7 @@ class SupportDatabaseIntegrationTest {
     void ruleReplyIsImmediateAndHistoryIsPrivate() {
         UUID owner = UUID.randomUUID();
         var rule = new RuleEngine().match("Unde văd istoricul?").orElseThrow();
-        var answer = repository.create(owner, "Unde văd istoricul?", rule);
+        var answer = repository.create(owner, "Unde văd istoricul?", rule.answer());
         assertEquals("ANSWERED", answer.status());
         assertEquals("RULE", answer.source());
         assertEquals(rule.answer(), answer.answer());

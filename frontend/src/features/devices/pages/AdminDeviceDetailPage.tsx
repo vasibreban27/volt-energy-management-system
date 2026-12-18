@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import { devicesApi } from '../devicesApi'
 import { formatConsumption, formatDeviceDate } from '../format'
@@ -30,9 +29,6 @@ export default function AdminDeviceDetailPage() {
 
   return (
     <div className="dashboard-content admin-page">
-      <Link className="device-back" to="/admin/devices">
-        <ArrowBackRounded /> Înapoi la dispozitive
-      </Link>
       {resource.status === 'loading' && <ResourceState loading />}
       {resource.status === 'error' && (
         <ResourceState

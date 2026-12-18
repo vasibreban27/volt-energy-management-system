@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
+import { useNavigate, useParams } from 'react-router'
 import AdminDeviceForm from '../components/AdminDeviceForm'
 import ResourceState from '../../../components/common/ResourceState'
 import { devicesApi } from '../devicesApi'
@@ -23,9 +22,6 @@ export default function AdminDeviceFormPage() {
 
   return (
     <div className="dashboard-content admin-page">
-      <Link className="device-back" to="/admin/devices">
-        <ArrowBackRounded /> Înapoi la dispozitive
-      </Link>
       <div className="page-heading">
         <div>
           <span className="form-eyebrow">ADMINISTRARE DISPOZITIVE</span>

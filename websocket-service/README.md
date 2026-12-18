@@ -1,17 +1,18 @@
-# WebSocket service: alerte și răspunsuri de suport
+# WebSocket Service
 
-Serviciul Java 21 / Spring Boot expune `/ws/alerts` și `/ws/support` pentru utilizatorii autentificați. Consumă `alerts.websocket.queue` și `support.websocket.queue` din RabbitMQ. Conexiunile rămân independente de serviciile care calculează consumul sau generează răspunsul AI.
+Delivers persisted overconsumption alerts and asynchronous support replies to authenticated browsers. The gateway upgrades connections to this service. Producers publish into the data broker.
 
-## Contract
+| Endpoint | Queue | Recipients |
+| --- | --- | --- |
+| `/ws/alerts` | `alerts.websocket.queue` | The device owner and connected administrators |
+| `/ws/support` | `support.websocket.queue` | The user who submitted the support question |
 
-Monitoring emite pe exchange-ul direct `alerts.exchange`, routing key `overconsumption`, dupa salvarea citirii si a alertei in PostgreSQL. Evenimentul are `type=OVERCONSUMPTION`, `id`, `deviceId`, `userId`, `hourStart`, `energyKwh`, `thresholdKwh` si `createdAt`. ID-ul alertei ramane stabil la republicare. Evenimentele invalide ajung in `alerts.websocket.dlq`.
+The handshake validates an access JWT and checks the browser origin against `APP_ALLOWED_ORIGINS`. Alert messages have type `OVERCONSUMPTION` and include the device, hour, reading total, and threshold. Support messages have type `SUPPORT_REPLY` and include the original request ID, question, answer, and answer source. Event IDs remain stable across re-deliveries. After reconnection the frontend reconciles live delivery with the HTTP history in monitoring or customer support.
 
-Browserul deschide `ws://localhost:8000/ws/alerts` (sau `wss://` pe HTTPS). Cookie-ul `access_token` este verificat la handshake cu acelasi secret, issuer, rol si tip de token ca in celelalte backend-uri. Doar conexiunile utilizatorului din `userId` primesc evenimentul. Originea browserului trebuie sa fie in `APP_ALLOWED_ORIGINS`.
+The service runs a single replica because its WebSocket sessions are held in memory. Horizontal scaling requires a broker topology that fans each event out to the instances with eligible connections.
 
-Pentru suport, browserul deschide `ws://localhost:8000/ws/support`. Un eveniment `SUPPORT_REPLY` conține `id`, `userId`, `question`, `answer`, `source`, `status`, `createdAt` și `answeredAt`. Livrarea este limitată la conexiunile proprietarului. Răspunsurile rămân și în PostgreSQL, accesibile prin `GET /api/support/messages` după reconectare; frontend-ul deduplică după ID.
+## Configuration and verification
 
-Istoricul alertelor este pastrat in baza monitoring si se citeste prin `GET /api/consumption/alerts`, astfel incat un browser deconectat poate recupera ultimele 50 de alerte la reconectare. Frontend-ul elimina duplicatele dupa `id`. In aceasta etapa serviciul WebSocket ruleaza ca o singura instanta; distribuirea conexiunilor intre mai multe instante necesita un canal de difuzare pentru fiecare instanta.
+Copy [`.env.example`](.env.example) to `.env`. Configure the shared JWT secret and issuer, the RabbitMQ data broker credentials, and the allowed public origin. Run through the [gateway](../reverse-proxy/README.md) at `ws://localhost:8000` for local Compose.
 
-## Dezvoltare si teste
-
-Copiati `.env.example` in `.env`, folosind credentialele brokerului de date si `JWT_SECRET`/`JWT_ISSUER` comune. Rulati `.\mvnw.cmd test` pe Windows. Testele WebSocket pornesc un server local pe port aleatoriu, verifica respingerea unei conexiuni fara JWT si livrarea catre clientul autentificat; nu necesita Docker.
+`config` contains security, RabbitMQ, and handshake configuration. `messaging` consumes events, and `websocket` tracks sessions and delivers messages. Run `./mvnw test` or `.\mvnw.cmd test` on Windows for handshake and recipient tests. See the [Azure stack](deploy/azure/README.md).

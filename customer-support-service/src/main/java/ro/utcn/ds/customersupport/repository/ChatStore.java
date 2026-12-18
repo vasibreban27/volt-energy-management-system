@@ -1,4 +1,4 @@
-package ro.utcn.ds.customersupport.chat;
+package ro.utcn.ds.customersupport.repository;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;

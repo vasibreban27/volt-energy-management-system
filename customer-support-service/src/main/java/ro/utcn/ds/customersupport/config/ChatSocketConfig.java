@@ -1,5 +1,6 @@
-package ro.utcn.ds.customersupport.chat;
+package ro.utcn.ds.customersupport.config;
 
+import ro.utcn.ds.customersupport.websocket.ChatSocketHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;

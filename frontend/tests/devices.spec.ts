@@ -246,7 +246,7 @@ test('editing saves only the API fields and displays the updated device', async 
     'Contor electric',
   )
   await expect(
-    page.getByLabel('Consum maxim configurat', { exact: true }),
+    page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }),
   ).toHaveValue('5,5')
   await page
     .getByLabel('Nume dispozitiv', { exact: true })
@@ -254,7 +254,7 @@ test('editing saves only the API fields and displays the updated device', async 
   await page.getByLabel('Adresă', { exact: true }).fill('')
   await page.getByLabel('Descriere', { exact: false }).fill('')
   await page
-    .getByLabel('Consum maxim configurat', { exact: true })
+    .getByLabel('Consum maxim pe oră (kWh)', { exact: true })
     .fill('6,125')
   await page.getByRole('button', { name: 'Salvează modificările' }).click()
   await expect(page).toHaveURL(`/devices/${deviceId}`)
@@ -262,7 +262,7 @@ test('editing saves only the API fields and displays the updated device', async 
   await expect(
     page.getByRole('heading', { name: 'Contor bucătărie.' }),
   ).toBeVisible()
-  await expect(page.locator('.device-large-value')).toHaveText('6,125')
+  await expect(page.locator('.device-large-value')).toHaveText('6,125 kWh/oră')
   expect(api.updates()).toHaveLength(1)
   expect(api.updates()[0].body).toEqual({
     name: 'Contor bucătărie',
@@ -278,7 +278,7 @@ test('client validation enforces required name and the backend decimal limits', 
   const api = await setupApi(page)
   await page.goto(`/devices/${deviceId}/edit`)
   await page.getByLabel('Nume dispozitiv', { exact: true }).fill(' ')
-  await page.getByLabel('Consum maxim configurat', { exact: true }).fill('0')
+  await page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }).fill('0')
   await page.getByRole('button', { name: 'Salvează modificările' }).click()
   await expect(
     page.getByLabel('Nume dispozitiv', { exact: true }),
@@ -287,11 +287,11 @@ test('client validation enforces required name and the backend decimal limits', 
   await page.getByLabel('Nume dispozitiv', { exact: true }).fill('Contor')
   for (const value of ['1,2345', '1000000000', '-1']) {
     await page
-      .getByLabel('Consum maxim configurat', { exact: true })
+      .getByLabel('Consum maxim pe oră (kWh)', { exact: true })
       .fill(value)
     await page.getByRole('button', { name: 'Salvează modificările' }).click()
     await expect(
-      page.getByLabel('Consum maxim configurat', { exact: true }),
+      page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }),
     ).toHaveAttribute('aria-invalid', 'true')
   }
   expect(api.updates()).toHaveLength(0)
@@ -309,7 +309,7 @@ test('backend validationErrors are shown on the form without losing entered valu
     'Verifică datele introduse',
   )
   await expect(
-    page.getByLabel('Consum maxim configurat', { exact: true }),
+    page.getByLabel('Consum maxim pe oră (kWh)', { exact: true }),
   ).toHaveAttribute('aria-invalid', 'true')
   await expect(page.getByLabel('Nume dispozitiv', { exact: true })).toHaveValue(
     'Contor nou',

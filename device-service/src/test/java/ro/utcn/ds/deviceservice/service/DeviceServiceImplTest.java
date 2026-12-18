@@ -32,7 +32,7 @@ import ro.utcn.ds.deviceservice.exception.BusinessException;
 import ro.utcn.ds.deviceservice.exception.ErrorMessages;
 import ro.utcn.ds.deviceservice.mapper.DeviceMapper;
 import ro.utcn.ds.deviceservice.repository.DeviceRepository;
-import ro.utcn.ds.deviceservice.service.implementation.DeviceServiceImpl;
+import ro.utcn.ds.deviceservice.service.impl.DeviceServiceImpl;
 
 import java.math.BigDecimal;
 import java.time.Instant;

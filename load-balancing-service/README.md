@@ -1,11 +1,21 @@
-# Load balancing pentru măsurători
+# Load-Balancing Service
 
-Serviciul consumă singur `meter.readings.queue` și distribuie citirile către `ingest.monitoring.1`, `.2` și `.3`. Replica este calculată stabil din `device_id` (`floorMod(UUID.hashCode(), 3) + 1`); toate citirile aceluiași dispozitiv ajung la aceeași coadă. La schimbarea numărului de replici se schimbă și repartizarea, deci migrarea trebuie făcută controlat.
+Routes readings from RabbitMQ's central measurement queue to dedicated monitoring queues. One consumer assigns each device consistently using `floorMod(deviceId.hashCode(), replicaCount) + 1`. The service has no database.
 
-Routerul confirmă mesajul din coada centrală numai după confirmarea publicării în coada de destinație. Mesajele invalide ajung în `meter.readings.dlq`; fiecare coadă de destinație are dead-letter exchange și `meter.ingest.dlq`. Dacă o replică monitoring nu rulează, coada ei durabilă păstrează citirile până revine. În cazul unei erori temporare de publicare, mesajul central este reintrodus în coadă. Baza monitoring rămâne unică.
+## Routing
 
-Configurați `.env` din `.env.example` cu credentialele brokerului de date. `MONITORING_REPLICAS=3` trebuie să corespundă celor trei servicii monitoring din Compose. Serviciul nu folosește bază de date.
+| Stage | RabbitMQ destination |
+| --- | --- |
+| Ingress exchange and key | `meter.readings.exchange` / `meter.readings` |
+| Ingress queue | `meter.readings.queue` |
+| Partition exchange and key | `meter.ingest.exchange` / `monitoring.<slot>` |
+| Consumer queues | `ingest.monitoring.1`, `.2`, and `.3` in the integrated stack |
+| Dead-letter queues | `meter.readings.dlq` for invalid device IDs and `meter.ingest.dlq` for rejected partitioned readings |
 
-Teste: `.\mvnw.cmd test` verifică repartizarea stabilă, confirmarea înainte de ACK, DLQ și requeue. `python tests\routing_smoke.py` verifică traseul cu un broker RabbitMQ temporar disponibil pe `localhost:15678` (management API); publică 60 de citiri, verifică cele trei cozi și un mesaj invalid. Stack-ul complet se pornește ulterior prin scriptul din `reverse-proxy`.
+The router acknowledges an ingress delivery after a confirmed publish to its destination. On publish failure the source message is requeued. Durable partition queues hold readings while their monitoring consumers are offline. Changing the replica count changes the partition mapping, so update the router and consumers together.
 
-Pentru proba locală fără reconstruirea imaginilor, `tests/full_flow_smoke.py` folosește un RabbitMQ temporar, trei procese monitoring Java pe porturile 18084–18086, routerul pe 18087 și o singură bază PostgreSQL. Trimite citiri `0,10 + 0,20 + 0,30` kWh cu prag `0,50`, verifică totalul `0,60`, o alertă și idempotenta retransmiterii. `tests/traefik_smoke.py` verifică distribuirea HTTP între cele trei procese printr-un Traefik temporar pe portul 18080. Aceste scripturi presupun mediul temporar pornit; nu modifică stack-ul de lucru.
+## Structure and operation
+
+`config` declares exchanges, bindings, and the RabbitMQ listener configuration. `messaging` handles validation, partition selection, publishing, and acknowledgements.
+
+Copy [`.env.example`](.env.example) to `.env`, set the data broker credentials, and use `MONITORING_REPLICAS=3` with the [local stack](../reverse-proxy/README.md). Run `./mvnw test` or `.\mvnw.cmd test` on Windows to verify routing stability, confirmation handling, and malformed-message rejection. [Smoke scripts](tests/) cover live RabbitMQ routing and the three-replica flow on isolated infrastructure. See the [Azure stack](deploy/azure/README.md).

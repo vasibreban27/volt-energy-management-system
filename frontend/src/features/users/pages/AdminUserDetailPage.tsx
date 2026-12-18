@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import { usersApi } from '../usersApi'
 import { useApiResource } from '../../../hooks/useApiResource'
@@ -32,9 +31,6 @@ export default function AdminUserDetailPage() {
 
   return (
     <div className="dashboard-content admin-page">
-      <Link className="device-back" to="/admin/users">
-        <ArrowBackRounded /> Înapoi la utilizatori
-      </Link>
       {resource.status === 'loading' && <ResourceState loading />}
       {resource.status === 'error' && (
         <ResourceState

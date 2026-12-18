@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
+import { useParams } from 'react-router'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import DeviceEditForm from '../components/DeviceEditForm'
 import DeviceState from '../components/DeviceState'
@@ -21,9 +20,6 @@ export default function DeviceEditPage() {
 
   return (
     <div className="dashboard-content device-edit-page">
-      <Link className="device-back" to="/devices">
-        <ArrowBackRounded /> Înapoi la dispozitive
-      </Link>
       <div className="page-heading">
         <div>
           <span className="form-eyebrow">SETĂRILE DISPOZITIVULUI</span>
@@ -38,7 +34,6 @@ export default function DeviceEditPage() {
         <DeviceState
           error={resource.error}
           retry={() => setAttempt((value) => value + 1)}
-          back
         />
       )}
       {resource.status === 'success' && (

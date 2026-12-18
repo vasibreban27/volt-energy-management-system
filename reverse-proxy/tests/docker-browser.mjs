@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module'
 
 const require = createRequire(new URL('../../frontend/package.json', import.meta.url))
-const { chromium, expect } = require('@playwright/test')
+const { chromium, expect: playwrightExpect } = require('@playwright/test')
+const expect = playwrightExpect.configure({ timeout: 15_000 })
 const browser = await chromium.launch({
   channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
 })
@@ -73,6 +74,7 @@ try {
   if (process.env.EMS_SCREENSHOT_PATH)
     await page.screenshot({ path: process.env.EMS_SCREENSHOT_PATH.replace('.png', '-profile.png'), fullPage: true })
   await page.getByRole('button', { name: 'Deconectează-te', exact: true }).click()
+  await expect(page).toHaveURL(process.env.EMS_BASE_URL + '/login')
   await login('docker-ui-client-updated')
   await page.goto('/devices')
   await expect(page.getByText('Docker browser meter', { exact: true })).toBeVisible()

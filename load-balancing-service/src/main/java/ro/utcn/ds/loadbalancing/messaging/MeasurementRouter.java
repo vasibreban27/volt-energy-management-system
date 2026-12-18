@@ -1,4 +1,4 @@
-package ro.utcn.ds.loadbalancing;
+package ro.utcn.ds.loadbalancing.messaging;
 
 import com.rabbitmq.client.Channel;
 import org.slf4j.Logger;

@@ -1,5 +1,4 @@
 import { useAuth } from '../../features/auth/authContext'
-import ShieldOutlined from '@mui/icons-material/ShieldOutlined'
 import { Link, useLocation } from 'react-router'
 import AlertsPanel from '../../features/alerts/AlertsPanel'
 
@@ -8,7 +7,7 @@ interface Breadcrumb {
   parent?: { path: string; label: string }
 }
 
-function getBreadcrumb(pathname: string): Breadcrumb {
+function getBreadcrumb(pathname: string, admin: boolean): Breadcrumb {
   const sections = [
     { path: '/admin/users', label: 'Utilizatori' },
     { path: '/admin/devices', label: 'Dispozitive' },
@@ -24,6 +23,8 @@ function getBreadcrumb(pathname: string): Breadcrumb {
   }
   if (pathname === '/profile') return { title: 'Profilul meu' }
   if (pathname === '/consumption') return { title: 'Istoric consum' }
+  if (pathname === '/support') return { title: 'Suport' }
+  if (pathname === '/chat') return { title: admin ? 'Chat clienți' : 'Chat administrator' }
   if (pathname === '/devices') return { title: 'Dispozitivele mele' }
   if (pathname.startsWith('/devices/'))
     return {
@@ -38,28 +39,26 @@ function getBreadcrumb(pathname: string): Breadcrumb {
 export default function Header() {
   const { user } = useAuth()
   const { pathname } = useLocation()
-  const { title, parent } = getBreadcrumb(pathname)
+  const admin = user?.role === 'ADMIN'
+  const { title, parent } = getBreadcrumb(pathname, admin)
   return (
     <header className="app-header">
-      <div className="header-breadcrumbs">
+      <nav className="header-breadcrumbs" aria-label="Poziție în aplicație">
         <Link className="breadcrumb" to="/">
-          {user?.role === 'ADMIN' ? 'Administrare' : 'Spațiul meu'}
+          {admin ? 'Administrare' : 'Spațiul meu'}
         </Link>
-        <span className="breadcrumb-separator">/</span>
+        <span className="breadcrumb-separator" aria-hidden="true">/</span>
         {parent && (
           <>
             <Link className="breadcrumb" to={parent.path}>
               {parent.label}
             </Link>
-            <span className="breadcrumb-separator">/</span>
+            <span className="breadcrumb-separator" aria-hidden="true">/</span>
           </>
         )}
         <span aria-current="page">{title}</span>
-      </div>
+      </nav>
       <div className="header-user">
-        <span className="session-badge">
-          <ShieldOutlined /> Sesiune activă
-        </span>
         <AlertsPanel />
         <Link
           to="/profile"

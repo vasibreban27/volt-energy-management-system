@@ -61,6 +61,8 @@ test('client and admin exchange WebSocket messages in two browsers without refre
     await admin.getByRole('navigation', { name: 'Conversații' }).getByRole('button').click()
     await expect(admin.getByRole('region', { name: 'Mesaje chat' })).toContainText('Am nevoie de ajutor')
     await expect(admin.getByRole('region', { name: 'Mesaje chat' })).toContainText('Test CLIENT · Client')
+    await admin.getByRole('navigation', { name: 'Conversații' }).getByRole('button', { pressed: true }).click()
+    await expect(admin.getByRole('region', { name: 'Mesaje chat' })).toContainText('Am nevoie de ajutor')
     await admin.getByRole('textbox', { name: 'Mesaj' }).fill('Te ajut acum')
     await admin.getByRole('button', { name: 'Trimite prin WebSocket' }).click()
     await expect(client.getByRole('region', { name: 'Mesaje chat' })).toContainText('Te ajut acum')

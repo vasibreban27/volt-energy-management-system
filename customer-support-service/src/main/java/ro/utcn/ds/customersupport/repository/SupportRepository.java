@@ -1,5 +1,6 @@
-package ro.utcn.ds.customersupport;
+package ro.utcn.ds.customersupport.repository;
 
+import ro.utcn.ds.customersupport.domain.SupportMessage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -13,16 +14,16 @@ import java.util.UUID;
 public class SupportRepository {
     private final JdbcTemplate jdbc;
 
-    public SupportMessage create(UUID userId, String question, RuleEngine.Rule rule) {
+    public SupportMessage create(UUID userId, String question, String ruleAnswer) {
         UUID id = UUID.randomUUID();
-        if (rule == null) {
+        if (ruleAnswer == null) {
             jdbc.update("INSERT INTO support_messages (id, user_id, question, status) VALUES (?, ?, ?, 'PENDING')",
                     id, userId, question);
         } else {
             jdbc.update("""
                     INSERT INTO support_messages (id, user_id, question, answer, source, status, answered_at)
                     VALUES (?, ?, ?, ?, 'RULE', 'ANSWERED', CURRENT_TIMESTAMP)
-                    """, id, userId, question, rule.answer());
+                    """, id, userId, question, ruleAnswer);
         }
         return jdbc.queryForObject("""
                 SELECT id, user_id, question, answer, source, status, created_at, answered_at

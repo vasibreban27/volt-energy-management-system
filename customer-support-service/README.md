@@ -1,31 +1,27 @@
-# Customer support service
+# Customer Support Service
 
-Serviciul răspunde la întrebările frecvente prin reguli locale și trimite întrebările fără potrivire către Gemini. Regulile răspund direct la `POST /api/support/messages` cu HTTP 200. Pentru AI, același endpoint răspunde cu HTTP 202 și un mesaj `PENDING`; răspunsul final ajunge la utilizator prin `/ws/support`. Mesajele sunt păstrate în PostgreSQL și pot fi recuperate după reconectare.
+Answers common questions with eleven local rules and sends unmatched questions to an asynchronous Gemini worker. It also provides authenticated, persistent chat between clients and administrators. PostgreSQL stores questions, replies, conversations, and chat messages.
 
-Chatul client–admin folosește separat `/ws/chat`, tot cu JWT-ul din cookie. Clientul poate crea propria conversație; administratorul vede lista conversațiilor și poate răspunde în oricare dintre ele. Ambele sensuri folosesc evenimentul `chat.send` prin WebSocket, nu POST HTTP. Serverul derivă utilizatorul și rolul din JWT, validează accesul, persistă mesajul și emite `chat.message` către client și administratorii conectați. Retrimiterile cu același `clientMessageId` păstrează același ID de mesaj.
+## Interfaces
 
-## Configurare
+| Interface | Behavior |
+| --- | --- |
+| `POST /api/support/messages` | Accepts a `question` of 2–1,000 characters after trimming. Returns `200` with a rule answer or `202` with a pending message |
+| `GET /api/support/messages` | Returns the current user's most recent 50 messages in chronological order |
+| `GET /api/support/conversations` | Returns a client's conversation or up to 100 conversations for an administrator |
+| `GET /api/support/conversations/{id}/messages` | Returns up to 100 messages to the owning client or an administrator |
+| `/ws/chat` | Receives `chat.send` with the conversation ID, client message ID, and body. Sends `chat.message` after persistence |
 
-Copiați `.env.example` în `.env`. Folosiți aceleași valori `JWT_SECRET`, `JWT_ISSUER` și credentiale pentru brokerul de date ca în celelalte servicii. Puneți cheia obținută din Google AI Studio în `GEMINI_API_KEY` numai în acest fișier local. Modelul implicit este `gemini-3.5-flash-lite`, potrivit pentru răspunsuri scurte; îl puteți schimba prin `GEMINI_MODEL`.
+A client's first chat message can omit the conversation ID. The server derives the sender and role from the access token. Reusing the same client message ID for the same sender preserves the stored message ID. Browser requests use access cookies and CSRF for state-changing HTTP calls.
 
-Fără o cheie validă sau dacă providerul nu răspunde, întrebările fără regulă primesc un mesaj clar de indisponibilitate prin WebSocket. Întrebările și răspunsurile rămân salvate, iar regulile locale funcționează în continuare. Cheia nu ajunge în frontend.
+The AI worker persists the answer, then the publisher posts `SUPPORT_REPLY` to `support.events` using `support.reply`. [WebSocket service](../websocket-service/README.md) delivers the response through `/ws/support`. The provider receives the question after email and phone redaction. Avoid entering sensitive account data into support questions.
 
-## API și mesagerie
+## Structure
 
-- `POST /api/support/messages` cu `{"question":"Cum văd istoricul de consum?"}`: răspuns `200` cu `source=RULE` și `status=ANSWERED`, sau `202` cu `status=PENDING`.
-- `GET /api/support/messages`: ultimele 50 de mesaje ale utilizatorului autentificat, în ordine cronologică.
-- `GET /api/support/conversations`: propria conversație pentru client sau ultimele 100 de conversații pentru administrator.
-- `GET /api/support/conversations/{id}/messages`: ultimele 100 de mesaje, numai pentru clientul proprietar sau administrator.
-- `/ws/chat`: `{"type":"chat.send","conversationId":"UUID sau null","clientMessageId":"UUID","body":"text"}`. Prima trimitere a clientului poate omite `conversationId`. Răspunsul este `{"type":"chat.message","message":{...}}`.
-- Browserul folosește cookie-ul de acces și token-ul CSRF pentru POST. Un client API poate trimite un JWT prin `Authorization: Bearer ...`.
-- Workerul salvează răspunsul AI, apoi publică un eveniment persistent în `support.events` cu routing key `support.reply`. WebSocket-service consumă `support.websocket.queue` și transmite evenimentul `SUPPORT_REPLY` doar utilizatorului cu `userId` corespunzător. ID-ul mesajului rămâne același în HTTP, DB și WebSocket; interfața deduplică după ID.
+`controller` owns the HTTP endpoints. `websocket` owns live chat sessions and frames. `service` contains support orchestration, rule matching, and the AI worker. `domain` and `repository` model and persist support messages and chat records. `client` contains the Gemini adapter, and `messaging` publishes completed AI replies.
 
-Regulile acoperă: autentificare, deconectare, înregistrare, resetarea parolei, profil, adăugarea unui dispozitiv, asocierea dispozitivului, lista dispozitivelor, istoricul de consum, pragul maxim și alertele. Sunt 11 reguli independente, cu normalizarea diacriticelor.
+## Configuration and verification
 
-Providerul primește numai întrebarea, fără JWT, ID de utilizator sau istoric. Adresele de email și numerele de telefon sunt mascate înainte de trimitere. Nu introduceți în chat parole sau alte date confidențiale.
+Copy [`.env.example`](.env.example) to `.env`. Set PostgreSQL, JWT settings, data broker credentials, and allowed origins. Keep the `messaging` profile for realtime support replies. Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` to enable AI. The in-app unavailable response and local rules work without a provider key.
 
-## Teste
-
-`./mvnw.cmd test` rulează testele unitare. Testele PostgreSQL se activează prin `SUPPORT_TEST_DB_URL`, `SUPPORT_TEST_DB_USER` și `SUPPORT_TEST_DB_PASSWORD`; folosesc o bază UTF-8 separată. Sunt verificate răspunsul direct, izolarea istoricului, procesarea AI, fallback-ul și publicarea confirmată. Testul chat deschide două conexiuni WebSocket reale, client și administrator, verifică mesajele în ambele sensuri, deduplicarea la retrimitere și refuzul unui alt client. Clientul Gemini este verificat cu un server HTTP local, fără apeluri plătite. Frontend-ul are teste Playwright în `frontend/tests/support.spec.ts` și `frontend/tests/chat.spec.ts`.
-
-Pornirea întregului stack se face ulterior prin `reverse-proxy/scripts/start.ps1`.
+Run `./mvnw test` or `.\mvnw.cmd test` on Windows. Integration tests use a disposable PostgreSQL database identified by `SUPPORT_TEST_DB_URL`, `SUPPORT_TEST_DB_USER`, and `SUPPORT_TEST_DB_PASSWORD`. The Gemini tests use a local HTTP stub. See the [gateway guide](../reverse-proxy/README.md) and [Azure stack](deploy/azure/README.md).
